@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06080b">
+<meta name="description" content="Командный мостик Формулы-1: теория игр и функциональное моделирование в тактике пит-стопов. Офлайн-симулятор.">
+<title>Командный мостик F1 — теория игр в тактике пит-стопов</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306080b'/%3E%3Cpath d='M10 44 L30 14 H54 L48 24 H36 L32 30 H46 L40 40 H26 L20 50 Z' fill='%23ff2b3a'/%3E%3C/svg%3E">
+<style>
+:root{
+ --bg:#06080b; --panel:#0c1016; --panel2:#121821; --inset:#080b10;
+ --line:#1b2330; --line2:#29344a;
+ --txt:#eef3f8; --mute:#8d9aab; --dim:#5c6878;
+ --red:#ff2b3a; --soft:#ff3b47; --med:#ffd23f;
+ --a:#1de9c9; --b:#b48cff;
+ --ok:#3ee07f; --warn:#ffb23f; --e1:#ff9f43; --e2:#59b8ff;
+ --mono: ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+ --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+ --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth;scroll-padding-top:128px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums;padding-bottom:calc(74px + env(safe-area-inset-bottom));min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:
+ radial-gradient(110% 55% at 100% 0%,rgba(255,43,58,.13),transparent 62%),
+ radial-gradient(90% 45% at 0% 100%,rgba(29,233,201,.07),transparent 60%),
+ linear-gradient(rgba(255,255,255,.026) 1px,transparent 1px) 0 0/22px 22px,
+ linear-gradient(90deg,rgba(255,255,255,.026) 1px,transparent 1px) 0 0/22px 22px,
+ var(--bg);}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.mono{font-family:var(--mono)}
+b,strong{font-weight:800}
+
+/* ---------- HERO ---------- */
+.hero{max-width:780px;margin:0 auto;padding:18px 16px 12px;position:relative}
+.kicker{font:700 11px/1 var(--mono);letter-spacing:.22em;color:var(--red);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.kicker i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(255,43,58,.2);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+h1{margin:10px 0 6px;font-weight:900;font-style:italic;text-transform:uppercase;font-size:clamp(23px,6.6vw,36px);line-height:1.02;letter-spacing:-.01em}
+h1 em{font-style:italic;color:var(--red)}
+.hero p{margin:0;color:var(--mute);font-size:13.5px;max-width:60ch}
+.stripes{position:absolute;right:14px;top:16px;width:64px;height:34px;background:repeating-linear-gradient(115deg,var(--red) 0 6px,transparent 6px 12px);opacity:.55;clip-path:polygon(18% 0,100% 0,82% 100%,0 100%)}
+
+/* ---------- TOP BAR ---------- */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(6,8,11,.9);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:8px 10px 7px}
+.topbar .in{max-width:780px;margin:0 auto}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pchipT{min-height:50px;border-radius:11px;background:var(--panel2);border:1px solid var(--line2);text-align:left;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;gap:2px;position:relative;overflow:hidden;transition:border-color .2s,background .2s}
+.pchipT b{font-size:13.5px;font-style:italic;letter-spacing:.01em;white-space:nowrap}
+.pchipT small{font:600 10px/1 var(--mono);color:var(--mute);white-space:nowrap}
+.pchipT.on{border-color:var(--red);background:linear-gradient(180deg,rgba(255,43,58,.2),rgba(255,43,58,.05));box-shadow:inset 0 -2px 0 var(--red)}
+.pchipT.on small{color:#ffc2c7}
+.pchipT .mod{position:absolute;top:4px;right:5px;font:700 8.5px/1 var(--mono);color:var(--warn);display:none}
+.pchipT.on.edited .mod{display:block}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:7px}
+.kpi{background:var(--inset);border:1px solid var(--line);border-radius:8px;padding:4px 5px;text-align:center;min-width:0}
+.kpi span{display:block;font:600 9.5px/1.1 var(--mono);color:var(--mute);white-space:nowrap}
+.kpi b{display:block;font:800 13px/1.25 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- LAYOUT ---------- */
+main{max-width:780px;margin:0 auto;padding:4px 10px 10px}
+.card{background:linear-gradient(180deg,var(--panel),#090c11);border:1px solid var(--line);border-radius:var(--r);padding:14px 13px 15px;margin:12px 0;position:relative;overflow:hidden;animation:rise .5s both}
+.card::before{content:"";position:absolute;left:0;top:0;height:2px;width:72px;background:var(--red)}
+.card:nth-of-type(2){animation-delay:.05s}.card:nth-of-type(3){animation-delay:.1s}.card:nth-of-type(4){animation-delay:.15s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sec-h{display:flex;align-items:baseline;gap:10px;margin:0 0 4px}
+.sec-h .n{font:800 12px/1 var(--mono);color:var(--red)}
+.sec-h h2{margin:0;font-size:17px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:.01em}
+.lead{color:var(--mute);font-size:13.3px;margin:2px 0 12px}
+.sub-h{font:800 11px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.sub-h::after{content:"";flex:1;height:1px;background:var(--line)}
+svg{display:block;width:100%;height:auto}
+.note{font-size:12.6px;color:var(--mute);margin-top:8px}
+.note b{color:var(--txt)}
+
+/* ---------- CONTROLS ---------- */
+.btn{min-height:46px;padding:0 14px;border-radius:11px;border:1px solid var(--line2);background:var(--panel2);font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,background .2s,border-color .2s}
+.btn:active{transform:translateY(1px) scale(.98)}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ghost{background:transparent}
+.btn svg{width:16px;height:16px}
+.btn[disabled]{opacity:.45}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--inset);padding:4px;border-radius:13px;border:1px solid var(--line)}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--mute);font:800 13px/1.15 var(--mono);padding:2px 3px;transition:background .15s,color .15s}
+.seg button.on{background:var(--txt);color:#07090c}
+.seg.red button.on{background:var(--red);color:#fff}
+.seg.teal button.on{background:var(--a);color:#03241f}
+.seg.vio button.on{background:var(--b);color:#1a0d33}
+.seg.text button{font-family:var(--sans);font-size:13px}
+.seg button small{display:block;font:600 9.5px/1.1 var(--mono);opacity:.75;margin-top:2px}
+.stepper{display:grid;grid-template-columns:58px 1fr 58px;gap:6px}
+.sbtn{min-height:56px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);font:500 30px/1 var(--mono);display:flex;align-items:center;justify-content:center}
+.sbtn:active{background:#1b2431;transform:scale(.97)}
+.sval{background:var(--inset);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px}
+.sval b{font:900 25px/1.05 var(--mono)}
+.sval small{font:600 10.5px/1.2 var(--mono);color:var(--mute);text-align:center}
+.param{margin-bottom:14px}
+.plabel{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:7px}
+.plabel b{font-size:14px}
+.plabel span{font:700 11.5px var(--mono);color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>.btn{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{display:inline-flex;align-items:center;gap:6px;font:700 11.5px/1 var(--mono);padding:6px 8px;border-radius:999px;border:1px solid var(--line2);background:var(--inset)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+
+/* ---------- TRACK ---------- */
+.trackwrap{background:radial-gradient(120% 90% at 50% 40%,#0d131b,#070a0e);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+.abr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line);font:700 11.5px var(--mono);color:var(--mute)}
+.abr .bar{height:8px;border-radius:5px;background:linear-gradient(90deg,#3b4552,#7a6a52,#c2662f,#ff3b2a);position:relative}
+.abr .bar i{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #06080b;transform:translateX(-50%);transition:left .3s}
+.abr b{color:var(--txt)}
+.hud{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.hcell{background:var(--inset);border:1px solid var(--line);border-radius:11px;padding:7px 9px;min-width:0}
+.hcell .k{font:700 9.8px/1.2 var(--mono);color:var(--mute);letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.hcell .v{font:800 13.5px/1.3 var(--mono);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcell.wide{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hcell.wide .v{font-size:15px;margin:0}
+.tyre{display:inline-block;width:11px;height:11px;border-radius:50%;border:3px solid currentColor;vertical-align:-1px;margin-right:4px}
+.log{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;min-height:52px}
+.log li{font-size:12.6px;color:var(--mute);padding:6px 9px;border-left:2px solid var(--line2);background:rgba(255,255,255,.02);border-radius:0 8px 8px 0;animation:rise .3s both}
+.log li:first-child{color:var(--txt);border-left-color:var(--red)}
+.log li .t{font:700 10.5px var(--mono);color:var(--dim);margin-right:6px}
+.result{display:none;margin-top:8px;padding:12px;border-radius:12px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:.02em;text-align:center;font-size:16px}
+.result.show{display:block;animation:pop .35s both}
+.result.win{background:rgba(29,233,201,.12);border:1px solid var(--a);color:var(--a)}
+.result.lose{background:rgba(180,140,255,.12);border:1px solid var(--b);color:var(--b)}
+.result small{display:block;font:600 11.5px/1.35 var(--sans);text-transform:none;font-style:normal;color:var(--mute);margin-top:4px;letter-spacing:0}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.scnInfo{font:700 12px/1.35 var(--mono);color:var(--mute);margin:8px 0 0;padding:8px 10px;border:1px dashed var(--line2);border-radius:10px}
+.scnInfo b{color:var(--txt)}
+.scnGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.scnGrid button{min-height:52px;border-radius:11px;border:1px solid var(--line2);background:var(--panel2);text-align:left;padding:6px 10px;font-weight:800;font-size:13.3px;line-height:1.15}
+.scnGrid button small{display:block;font:600 10.5px/1.2 var(--mono);color:var(--mute);margin-top:3px}
+.scnGrid button.on{border-color:var(--a);background:rgba(29,233,201,.1)}
+.scnGrid button.wide{grid-column:1/-1}
+
+/* ---------- MATRIX ---------- */
+.mtx{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0 -4px;width:calc(100% + 8px)}
+.mtx th{font:700 10.5px/1.2 var(--mono);color:var(--mute);text-align:center;padding:4px 2px;vertical-align:bottom}
+.mtx th.rh{text-align:left;vertical-align:middle;font-family:var(--sans);font-size:12px;color:var(--txt)}
+.mtx th.rh small,.mtx th.ch small{display:block;font:600 9.5px/1.2 var(--mono);color:var(--mute);margin-top:2px}
+.mtx th.ch{color:var(--b);font-family:var(--sans);font-size:12px}
+.mtx th.rh{color:var(--a)}
+.mtx td{text-align:center;border-radius:11px;padding:0;height:66px}
+.mtx td.cell button{width:100%;height:66px;border-radius:11px;border:1px solid var(--line2);background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:border-color .2s,background .2s}
+.mtx td.cell button b{font:900 22px/1 var(--mono)}
+.mtx td.cell button small{font:600 10px/1 var(--mono);color:var(--dim)}
+.mtx td.cell button.sel{border-color:var(--a)}
+.mtx td.cell button.saddle{background:rgba(62,224,127,.14);border-color:var(--ok);box-shadow:0 0 0 3px rgba(62,224,127,.15)}
+.mtx td.cell button .clip{position:absolute;top:4px;right:6px;font:700 8.5px var(--mono);color:var(--warn)}
+.mtx td.mm{background:var(--inset);border:1px solid var(--line);font:800 15px/1 var(--mono);color:var(--mute);position:relative}
+.mtx td.mm.hit{color:#fff;border-color:var(--red);background:rgba(255,43,58,.12)}
+.mtx td.mm .badge{position:absolute;top:3px;right:5px;font:800 10px var(--mono);color:var(--red)}
+.mtx tr.mrow th{text-align:left;font-family:var(--sans);font-size:11px}
+.verdict{margin-top:10px;padding:11px 12px;border-radius:12px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start}
+.verdict svg{width:28px;height:28px;flex:none}
+.verdict.cyc{background:rgba(255,178,63,.08);border:1px solid rgba(255,178,63,.45)}
+.verdict.sad{background:rgba(62,224,127,.08);border:1px solid rgba(62,224,127,.5)}
+.verdict b{display:block;font-size:14.5px;margin-bottom:2px}
+.verdict .mono{font-size:12.4px;color:var(--mute)}
+.spin{animation:spin 3.2s linear infinite;transform-origin:50% 50%;transform-box:fill-box}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flow{stroke-dasharray:7 5;animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-24}}
+details.model{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset)}
+details.model summary{min-height:46px;display:flex;align-items:center;padding:0 12px;font-weight:800;font-size:13.5px;cursor:pointer;list-style:none}
+details.model summary::-webkit-details-marker{display:none}
+details.model summary::after{content:"+";margin-left:auto;font:700 20px var(--mono);color:var(--mute)}
+details.model[open] summary::after{content:"−"}
+details.model .in{padding:0 12px 12px;font-size:12.8px;color:var(--mute)}
+.ctab{width:100%;border-collapse:collapse;font:700 12px var(--mono);margin-top:8px}
+.ctab th,.ctab td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:center}
+.ctab th{color:var(--mute);font-weight:700}
+.ctab td{color:var(--txt)}
+
+/* ---------- FORMULAS ---------- */
+.formulas{display:flex;flex-direction:column;gap:7px}
+.fl{background:var(--inset);border:1px solid var(--line);border-radius:11px;padding:9px 11px;font:600 13px/1.55 var(--mono);overflow-wrap:anywhere}
+.fl .lb{display:block;font:800 10px/1.2 var(--mono);color:var(--mute);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;white-space:normal}
+.fl .res{color:#fff;font-weight:900}
+.fl .hl{color:var(--red);font-weight:900}
+.fl.big{border-color:rgba(255,43,58,.5);background:linear-gradient(90deg,rgba(255,43,58,.1),transparent)}
+.fl.wrap{white-space:normal}
+.pa{color:var(--a)} .pb{color:var(--b)}
+.res-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:2px}
+.rbox{background:var(--inset);border:1px solid var(--line);border-radius:12px;padding:9px 6px;text-align:center}
+.rbox span{display:block;font:700 10.5px/1.2 var(--mono);color:var(--mute)}
+.rbox b{display:block;font:900 21px/1.15 var(--mono);margin-top:3px}
+.rbox small{display:block;font:600 10.5px/1.2 var(--mono);color:var(--mute);margin-top:2px}
+
+/* ---------- MC ---------- */
+.ctl{margin-bottom:12px}
+.ctl .cl{font:800 11px/1.2 var(--mono);color:var(--mute);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;gap:6px}
+.ctl .cl em{font-style:normal;color:var(--txt)}
+.pchips{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:6px}
+.pchips button{min-height:44px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);font:800 13px var(--mono)}
+.pchips button.on{background:var(--a);color:#03241f;border-color:var(--a)}
+.manual.dim{opacity:.55}
+.runrow{display:grid;grid-template-columns:1fr 1fr .75fr;gap:6px;margin:4px 0 10px}
+.runrow .btn{padding:0 6px;white-space:nowrap;font-size:13.5px}
+#playBtn{flex:1.25;white-space:nowrap;padding:0 10px}
+#againBtn{white-space:nowrap;padding:0 10px}
+.scnGrid .pr{float:right;font:800 12px var(--mono);color:var(--a);margin-left:6px}
+.chartlbl{paint-order:stroke;stroke:#090c11;stroke-width:3px;stroke-linejoin:round}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.legend{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.legend div{display:flex;align-items:center;gap:8px;font:700 11.5px/1.3 var(--mono);color:var(--mute)}
+.legend div b{color:var(--txt);margin-left:auto}
+.legend i{width:16px;height:3px;border-radius:2px;flex:none}
+.empty{fill:var(--dim);font:600 12px var(--sans)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#1a222e;border:1px solid var(--line2);padding:10px 14px;border-radius:12px;font-size:13px;z-index:50;opacity:0;pointer-events:none;transition:.3s;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- NAV ---------- */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(8,11,15,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:5px 6px calc(5px + env(safe-area-inset-bottom))}
+.bnav .in{max-width:780px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.bnav a{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mute);text-decoration:none;font:700 9.8px/1 var(--mono);border-radius:10px}
+.bnav a svg{width:20px;height:20px}
+.bnav a.on{color:var(--txt);background:rgba(255,43,58,.12)}
+.bnav a.on svg{color:var(--red)}
+footer{max-width:780px;margin:0 auto;padding:6px 16px 20px;color:var(--dim);font-size:12px}
+@media (min-width:640px){
+ .hud{grid-template-columns:1fr 1fr 1fr 1fr}
+ .hcell.wide{grid-column:span 2}
+ .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+ <div class="stripes" aria-hidden="true"></div>
+ <div class="kicker"><i></i>Телеметрия · Командный мостик</div>
+ <h1>Теория игр <em>/</em> пит-стопы</h1>
+ <p>Симулятор тактической дуэли перед окном пит-стопов: догоняющая <b class="pa">Команда&nbsp;А</b> против лидирующей <b class="pb">Команды&nbsp;Б</b>. Функциональная модель деградации шин, платёжная матрица 2×2, равновесие Нэша и метод Монте-Карло.</p>
+</header>
+
+<div class="topbar" id="top">
+ <div class="in">
+ <div class="presets" id="presets"><button class="pchipT on" data-id="base"><span class="mod">изм.</span><b>Базовый</b><small>k 1,0 · τ 3</small></button><button class="pchipT" data-id="monza"><span class="mod">изм.</span><b>Монца</b><small>k 0,5 · τ 5</small></button><button class="pchipT" data-id="qatar"><span class="mod">изм.</span><b>Катар</b><small>k 1,6 · τ 4</small></button><button class="pchipT" data-id="bahrain"><span class="mod">изм.</span><b>Бахрейн</b><small>k 2,0 · τ 3</small></button></div>
+ <div class="kpis" id="kpis"><div class="kpi"><span>n×</span><b style="color:var(--txt)">12</b></div><div class="kpi"><span>α</span><b style="color:var(--txt)">30%</b></div><div class="kpi"><span>β</span><b style="color:var(--txt)">55%</b></div><div class="kpi"><span>V</span><b style="color:var(--red)">43,3</b></div><div class="kpi"><span>p*</span><b style="color:var(--a)">33,3</b></div><div class="kpi"><span>q*</span><b style="color:var(--b)">53,3</b></div></div>
+ </div>
+</div>
+
+<main>
+
+<!-- 01 TRACK -->
+<section class="card" id="s-track">
+ <div class="sec-h"><span class="n">01</span><h2>Трасса и сценарий</h2></div>
+ <p class="lead" id="trackDesc">Ровные числа из доклада: кросс-поинт на 12-м круге, матрица [20, 70; 55, 30], седловой точки нет — нужна смешанная стратегия.</p>
+ <div class="trackwrap">
+ <svg id="trackSvg" viewBox="0 0 400 262" role="img" aria-label="Схема трассы с пит-лейном и двумя болидами">
+ <defs>
+ <pattern id="grain" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="0.21" cy="1.12" r="0.91" fill="#0b0c0e" opacity="0.34"></circle><circle cx="9.39" cy="7.30" r="0.59" fill="#c9ced6" opacity="0.34"></circle><circle cx="13.14" cy="4.64" r="0.40" fill="#0b0c0e" opacity="0.34"></circle><circle cx="9.33" cy="3.55" r="0.53" fill="#c9ced6" opacity="0.34"></circle><circle cx="5.33" cy="17.60" r="0.45" fill="#0b0c0e" opacity="0.34"></circle><circle cx="3.43" cy="2.59" r="0.40" fill="#c9ced6" opacity="0.34"></circle><circle cx="13.71" cy="1.34" r="0.87" fill="#0b0c0e" opacity="0.34"></circle><circle cx="11.19" cy="12.24" r="0.90" fill="#0b0c0e" opacity="0.34"></circle><circle cx="16.58" cy="14.90" r="0.32" fill="#c9ced6" opacity="0.34"></circle><circle cx="7.66" cy="0.36" r="0.35" fill="#0b0c0e" opacity="0.34"></circle><circle cx="6.64" cy="7.68" r="0.59" fill="#0b0c0e" opacity="0.34"></circle><circle cx="12.66" cy="12.39" r="0.51" fill="#e0a06a" opacity="0.34"></circle><circle cx="2.40" cy="16.43" r="0.50" fill="#c9ced6" opacity="0.34"></circle><circle cx="6.06" cy="0.79" r="0.73" fill="#0b0c0e" opacity="0.34"></circle><circle cx="9.86" cy="14.88" r="0.71" fill="#0b0c0e" opacity="0.34"></circle><circle cx="2.11" cy="9.54" r="0.70" fill="#0b0c0e" opacity="0.34"></circle><circle cx="17.29" cy="15.08" r="0.67" fill="#0b0c0e" opacity="0.34"></circle><circle cx="17.42" cy="9.87" r="0.81" fill="#c9ced6" opacity="0.34"></circle></pattern>
+ <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+ <fegaussianblur stdDeviation="2.4" result="b"></fegaussianblur>
+ <femerge><femergenode in="b"></femergenode><femergenode in="SourceGraphic"></femergenode></femerge>
+ </filter>
+ </defs>
+ <g id="trkLayer">
+ <path d="M200,212 C233.3,212 275,213.5 300,212 C325,210.5 338,210.8 350,203 C362,195.2 369,183.5 372,165 C375,146.5 373,111.2 368,92 C363,72.8 355,59.3 342,50 C329,40.7 328.7,38.3 290,36 C251.3,33.7 148.7,33.7 110,36 C71.3,38.3 71,40.7 58,50 C45,59.3 37,72.8 32,92 C27,111.2 25,146.5 28,165 C31,183.5 38,195.2 50,203 C62,210.8 75,210.5 100,212 C125,213.5 166.7,212 200,212Z" fill="rgba(29,233,201,.035)" stroke="none"></path>
+ <g id="pitLayer">
+ <path d="M115.0,212.5 L117.1,212.8 L119.2,213.4 L121.4,214.3 L123.5,215.5 L125.6,217.0 L127.7,218.6 L129.9,220.3 L132.0,222.2 L134.2,224.0 L136.3,225.9 L138.5,227.7 L140.6,229.4 L142.8,230.9 L144.9,232.2 L147.1,233.3 L149.2,234.0 L151.4,234.4 L153.5,234.5 L155.7,234.5 L157.8,234.4 L159.9,234.4 L162.1,234.4 L164.2,234.3 L166.3,234.3 L168.4,234.3 L170.6,234.3 L172.7,234.2 L174.8,234.2 L176.9,234.2 L179.0,234.1 L181.1,234.1 L183.2,234.1 L185.3,234.1 L187.4,234.1 L189.5,234.0 L191.6,234.0 L193.8,234.0 L195.8,234.0 L197.9,234.0 L200.0,234.0 L202.1,234.0 L204.2,234.0 L206.2,234.0 L208.4,234.0 L210.5,234.0 L212.6,234.1 L214.7,234.1 L216.8,234.1 L218.9,234.1 L221.0,234.1 L223.1,234.2 L225.2,234.2 L227.3,234.2 L229.4,234.3 L231.6,234.3 L233.7,234.3 L235.8,234.3 L237.9,234.4 L240.1,234.4 L242.2,234.4 L244.3,234.5 L246.5,234.5 L248.6,234.4 L250.8,234.0 L252.9,233.3 L255.1,232.2 L257.2,230.9 L259.4,229.4 L261.5,227.7 L263.7,225.9 L265.8,224.0 L268.0,222.2 L270.1,220.3 L272.3,218.6 L274.4,217.0 L276.5,215.5 L278.6,214.3 L280.8,213.4 L282.9,212.8 L285.0,212.5" fill="none" stroke="#8d9aab" stroke-width="9.5" stroke-linecap="round" opacity=".55"></path><path d="M115.0,212.5 L117.1,212.8 L119.2,213.4 L121.4,214.3 L123.5,215.5 L125.6,217.0 L127.7,218.6 L129.9,220.3 L132.0,222.2 L134.2,224.0 L136.3,225.9 L138.5,227.7 L140.6,229.4 L142.8,230.9 L144.9,232.2 L147.1,233.3 L149.2,234.0 L151.4,234.4 L153.5,234.5 L155.7,234.5 L157.8,234.4 L159.9,234.4 L162.1,234.4 L164.2,234.3 L166.3,234.3 L168.4,234.3 L170.6,234.3 L172.7,234.2 L174.8,234.2 L176.9,234.2 L179.0,234.1 L181.1,234.1 L183.2,234.1 L185.3,234.1 L187.4,234.1 L189.5,234.0 L191.6,234.0 L193.8,234.0 L195.8,234.0 L197.9,234.0 L200.0,234.0 L202.1,234.0 L204.2,234.0 L206.2,234.0 L208.4,234.0 L210.5,234.0 L212.6,234.1 L214.7,234.1 L216.8,234.1 L218.9,234.1 L221.0,234.1 L223.1,234.2 L225.2,234.2 L227.3,234.2 L229.4,234.3 L231.6,234.3 L233.7,234.3 L235.8,234.3 L237.9,234.4 L240.1,234.4 L242.2,234.4 L244.3,234.5 L246.5,234.5 L248.6,234.4 L250.8,234.0 L252.9,233.3 L255.1,232.2 L257.2,230.9 L259.4,229.4 L261.5,227.7 L263.7,225.9 L265.8,224.0 L268.0,222.2 L270.1,220.3 L272.3,218.6 L274.4,217.0 L276.5,215.5 L278.6,214.3 L280.8,213.4 L282.9,212.8 L285.0,212.5" fill="none" stroke="#2b3444" stroke-width="7.5" stroke-linecap="round"></path>
+ <path d="M115.0,212.5 L117.1,212.8 L119.2,213.4 L121.4,214.3 L123.5,215.5 L125.6,217.0 L127.7,218.6 L129.9,220.3 L132.0,222.2 L134.2,224.0 L136.3,225.9 L138.5,227.7 L140.6,229.4 L142.8,230.9 L144.9,232.2 L147.1,233.3 L149.2,234.0 L151.4,234.4 L153.5,234.5 L155.7,234.5 L157.8,234.4 L159.9,234.4 L162.1,234.4 L164.2,234.3 L166.3,234.3 L168.4,234.3 L170.6,234.3 L172.7,234.2 L174.8,234.2 L176.9,234.2 L179.0,234.1 L181.1,234.1 L183.2,234.1 L185.3,234.1 L187.4,234.1 L189.5,234.0 L191.6,234.0 L193.8,234.0 L195.8,234.0 L197.9,234.0 L200.0,234.0 L202.1,234.0 L204.2,234.0 L206.2,234.0 L208.4,234.0 L210.5,234.0 L212.6,234.1 L214.7,234.1 L216.8,234.1 L218.9,234.1 L221.0,234.1 L223.1,234.2 L225.2,234.2 L227.3,234.2 L229.4,234.3 L231.6,234.3 L233.7,234.3 L235.8,234.3 L237.9,234.4 L240.1,234.4 L242.2,234.4 L244.3,234.5 L246.5,234.5 L248.6,234.4 L250.8,234.0 L252.9,233.3 L255.1,232.2 L257.2,230.9 L259.4,229.4 L261.5,227.7 L263.7,225.9 L265.8,224.0 L268.0,222.2 L270.1,220.3 L272.3,218.6 L274.4,217.0 L276.5,215.5 L278.6,214.3 L280.8,213.4 L282.9,212.8 L285.0,212.5" fill="none" stroke="#e9eef5" stroke-width=".7" stroke-dasharray="3 3" opacity=".5"></path>
+ <path d="M159.8,225.9 L161.9,225.9 L164.1,225.8 L166.2,225.8 L168.3,225.8 L170.4,225.8 L172.6,225.7 L174.7,225.7 L176.8,225.7 L178.9,225.6 L181.0,225.6 L183.1,225.6 L185.3,225.6 L187.4,225.6 L189.5,225.5 L191.6,225.5 L193.7,225.5 L195.8,225.5 L197.9,225.5 L200.0,225.5 L202.1,225.5 L204.2,225.5 L206.3,225.5 L208.4,225.5 L210.5,225.5 L212.6,225.6 L214.7,225.6 L216.9,225.6 L219.0,225.6 L221.1,225.6 L223.2,225.7 L225.3,225.7 L227.4,225.7 L229.6,225.8 L231.7,225.8 L233.8,225.8 L235.9,225.8 L238.1,225.9 L240.2,225.9" fill="none" stroke="#8d9aab" stroke-width="1.1" opacity=".7"></path>
+ <rect x="163.4" y="240.6" width="6" height="4.4" rx="1" fill="#2a3446"></rect><rect x="171.9" y="240.5" width="6" height="4.4" rx="1" fill="#2a3446"></rect><rect x="180.3" y="240.4" width="6" height="4.4" rx="1" fill="#2a3446"></rect><rect x="188.7" y="240.3" width="6" height="4.4" rx="1" fill="#1de9c9"></rect><rect x="197.0" y="240.3" width="6" height="4.4" rx="1" fill="#2a3446"></rect><rect x="205.3" y="240.3" width="6" height="4.4" rx="1" fill="#2a3446"></rect><rect x="213.7" y="240.4" width="6" height="4.4" rx="1" fill="#b48cff"></rect><rect x="222.1" y="240.5" width="6" height="4.4" rx="1" fill="#2a3446"></rect><rect x="230.6" y="240.6" width="6" height="4.4" rx="1" fill="#2a3446"></rect>
+ <text x="137.3" y="248.1" fill="#5c6878" font-size="6.8" font-weight="700" text-anchor="start" font-family="ui-monospace,Menlo,monospace">ПИТ-ЛЕЙН</text></g>
+ <path d="M200,212 C233.3,212 275,213.5 300,212 C325,210.5 338,210.8 350,203 C362,195.2 369,183.5 372,165 C375,146.5 373,111.2 368,92 C363,72.8 355,59.3 342,50 C329,40.7 328.7,38.3 290,36 C251.3,33.7 148.7,33.7 110,36 C71.3,38.3 71,40.7 58,50 C45,59.3 37,72.8 32,92 C27,111.2 25,146.5 28,165 C31,183.5 38,195.2 50,203 C62,210.8 75,210.5 100,212 C125,213.5 166.7,212 200,212Z" fill="none" stroke="#dfe5ec" stroke-width="18.5" stroke-linejoin="round"></path>
+ <path d="M200,212 C233.3,212 275,213.5 300,212 C325,210.5 338,210.8 350,203 C362,195.2 369,183.5 372,165 C375,146.5 373,111.2 368,92 C363,72.8 355,59.3 342,50 C329,40.7 328.7,38.3 290,36 C251.3,33.7 148.7,33.7 110,36 C71.3,38.3 71,40.7 58,50 C45,59.3 37,72.8 32,92 C27,111.2 25,146.5 28,165 C31,183.5 38,195.2 50,203 C62,210.8 75,210.5 100,212 C125,213.5 166.7,212 200,212Z" fill="none" stroke="#e1202f" stroke-width="18.5" stroke-dasharray="5 5" stroke-linejoin="round"></path>
+ <path id="tkAsph" d="M200,212 C233.3,212 275,213.5 300,212 C325,210.5 338,210.8 350,203 C362,195.2 369,183.5 372,165 C375,146.5 373,111.2 368,92 C363,72.8 355,59.3 342,50 C329,40.7 328.7,38.3 290,36 C251.3,33.7 148.7,33.7 110,36 C71.3,38.3 71,40.7 58,50 C45,59.3 37,72.8 32,92 C27,111.2 25,146.5 28,165 C31,183.5 38,195.2 50,203 C62,210.8 75,210.5 100,212 C125,213.5 166.7,212 200,212Z" fill="none" stroke="rgb(67,62,63)" stroke-width="14.5" stroke-linejoin="round"></path>
+ <path d="M200,212 C233.3,212 275,213.5 300,212 C325,210.5 338,210.8 350,203 C362,195.2 369,183.5 372,165 C375,146.5 373,111.2 368,92 C363,72.8 355,59.3 342,50 C329,40.7 328.7,38.3 290,36 C251.3,33.7 148.7,33.7 110,36 C71.3,38.3 71,40.7 58,50 C45,59.3 37,72.8 32,92 C27,111.2 25,146.5 28,165 C31,183.5 38,195.2 50,203 C62,210.8 75,210.5 100,212 C125,213.5 166.7,212 200,212Z" fill="none" stroke="url(#grain)" stroke-width="14.5" stroke-linejoin="round"></path>
+ <path id="tkMain" d="M200,212 C233.3,212 275,213.5 300,212 C325,210.5 338,210.8 350,203 C362,195.2 369,183.5 372,165 C375,146.5 373,111.2 368,92 C363,72.8 355,59.3 342,50 C329,40.7 328.7,38.3 290,36 C251.3,33.7 148.7,33.7 110,36 C71.3,38.3 71,40.7 58,50 C45,59.3 37,72.8 32,92 C27,111.2 25,146.5 28,165 C31,183.5 38,195.2 50,203 C62,210.8 75,210.5 100,212 C125,213.5 166.7,212 200,212Z" fill="none" stroke="rgba(8,9,11,.55)" stroke-width="3.2" stroke-linejoin="round"></path>
+ <g id="sfLayer">
+ <line x1="200.00519627806943" y1="204.50000180008726" x2="199.99480372193057" y2="219.49999819991274" stroke="#06080b" stroke-width="3.4"></line>
+ <line x1="200.00519627806943" y1="204.50000180008726" x2="199.99480372193057" y2="219.49999819991274" stroke="#fff" stroke-width="3.4" stroke-dasharray="1.7 1.7"></line>
+ <text x="200.01039255613887" y="199.00000360017452" fill="#8d9aab" font-size="6.5" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">СТАРТ / ФИНИШ</text></g>
+ <text x="12" y="19" fill="#eef3f8" font-size="13" font-weight="900" font-style="italic" font-family="system-ui,sans-serif" letter-spacing=".5">УЧЕБНАЯ СХЕМА</text>
+ <text x="388" y="18" fill="#8d9aab" font-size="8.5" font-weight="700" text-anchor="end" font-family="ui-monospace,Menlo,monospace">эталон доклада</text></g>
+ <g id="bmLayer"><circle r="3" fill="#9aa3ae" stroke="#06080b" stroke-width=".8" opacity=".85" cx="358.7" cy="76.0"></circle><circle r="3" fill="#9aa3ae" stroke="#06080b" stroke-width=".8" opacity=".85" cx="69.3" cy="46.4"></circle><circle r="3" fill="#9aa3ae" stroke="#06080b" stroke-width=".8" opacity=".85" cx="178.2" cy="208.7"></circle></g>
+ <g id="carLayer">
+ <g id="carB" transform="translate(317.20,208.82)"><circle r="9.5" fill="#b48cff" opacity=".22"></circle><circle r="5.8" fill="#b48cff" stroke="#06080b" stroke-width="1.2"></circle><text y="2.3" text-anchor="middle" font-size="6.6" font-weight="900" fill="#14082a" font-family="system-ui,sans-serif">Б</text></g>
+ <g id="carA" transform="translate(293.24,214.52)"><circle r="9.5" fill="#1de9c9" opacity=".22"></circle><circle r="5.8" fill="#1de9c9" stroke="#06080b" stroke-width="1.2"></circle><text y="2.3" text-anchor="middle" font-size="6.6" font-weight="900" fill="#032420" font-family="system-ui,sans-serif">А</text></g>
+ </g>
+ </svg>
+ <div class="abr"><span>Гладко</span><div class="bar"><i id="abrMark" style="left: 28.6%;"></i></div><span>Шершаво</span></div>
+ </div>
+
+ <div class="hud">
+ <div class="hcell"><div class="k"><span class="dot" style="background:var(--a)"></span>Команда А</div><div class="v" id="hudA"><span class="tyre" style="color:var(--soft)"></span>Soft · изношены</div></div>
+ <div class="hcell"><div class="k"><span class="dot" style="background:var(--b)"></span>Команда Б</div><div class="v" id="hudB"><span class="tyre" style="color:var(--soft)"></span>Soft · изношены</div></div>
+ <div class="hcell wide"><div class="k">Интервал</div><div class="v" id="hudGap"><span class="pb">Б</span> впереди на 2,3 с</div></div>
+ <div class="hcell wide"><div class="k">Круг отрезка</div><div class="v" id="hudLap">1 / 3 · 0 %</div></div>
+ </div>
+
+ <div class="sub-h">Сценарий волны пит-стопов</div>
+ <div class="scnGrid" id="scnGrid"><button data-k="uc" class="on"><span class="pr">70%</span>Андеркат А<small>А рано · Б поздно</small></button><button data-k="cover" class=""><span class="pr">20%</span>Б накрывает<small>оба рано</small></button><button data-k="oc" class=""><span class="pr">55%</span>Оверкат А<small>А поздно · Б рано</small></button><button data-k="late" class=""><span class="pr">30%</span>Оба поздно<small>А поздно · Б поздно</small></button><button data-k="nash" class=" wide">Розыгрыш по равновесию Нэша<small>выборы по p* и q*, затем исход по a_ij</small></button></div>
+ <div class="scnInfo" id="scnInfo">Ячейка <b>a₁₂ = 70 %</b> — шанс А выйти вперёд. Исход разыгран заранее с этой вероятностью; анимация показывает, как он случится.</div>
+ <div class="row" style="margin-top:8px">
+ <button class="btn pri" id="playBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg>Старт</button>
+ <button class="btn" id="againBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path></svg>Заново</button>
+ <div class="seg" id="speedSeg" style="flex:0 0 108px"><button data-v="1" class="on">×1</button><button data-v="2">×2</button></div>
+ </div>
+ <div class="result" id="result"></div>
+ <ol class="log" id="log"><li><span class="t">0,0 мин</span>Отрезок перед окном пит-стопов: Б лидирует, А в 2,3 с позади. Обе машины на изношенных Soft.</li></ol>
+</section>
+
+<!-- 02 PARAMS -->
+<section class="card" id="s-params">
+ <div class="sec-h"><span class="n">02</span><h2>Параметры модели</h2></div>
+ <p class="lead">Меняйте входные данные кнопками — кривые шин, матрица, равновесие и симуляция пересчитываются мгновенно. Удержание кнопки −/+ меняет значение непрерывно.</p>
+
+ <div class="param">
+ <div class="plabel"><b>Коэффициент абразивности трассы k</b><span id="kHint">абразивность: средняя</span></div>
+ <div class="stepper">
+ <button class="sbtn" id="kMinus" aria-label="Уменьшить k">−</button>
+ <div class="sval"><b id="kVal">1,0</b><small>шаг 0,1 · от 0,4 до 2,5</small></div>
+ <button class="sbtn" id="kPlus" aria-label="Увеличить k">+</button>
+ </div>
+ <div class="seg red" id="kSeg" style="margin-top:6px"><button data-v="0.5" class="">0,5</button><button data-v="0.8" class="">0,8</button><button data-v="1" class="on">1,0</button><button data-v="1.3" class="">1,3</button><button data-v="1.6" class="">1,6</button><button data-v="2" class="">2,0</button><button data-v="2.5" class="">2,5</button></div>
+ </div>
+
+ <div class="param">
+ <div class="plabel"><b>Фактор трафика τ</b><span id="tHint">средний</span></div>
+ <div class="stepper">
+ <button class="sbtn" id="tMinus" aria-label="Уменьшить трафик">−</button>
+ <div class="sval"><b id="tVal">3</b><small>риск раннего пилота застрять за круговыми</small></div>
+ <button class="sbtn" id="tPlus" aria-label="Увеличить трафик">+</button>
+ </div>
+ <div class="seg" id="tSeg" style="margin-top:6px"><button data-v="0" class="">0<small>пусто</small></button><button data-v="1" class="">1<small>&nbsp;</small></button><button data-v="2" class="">2<small>&nbsp;</small></button><button data-v="3" class="on">3<small>средне</small></button><button data-v="4" class="">4<small>&nbsp;</small></button><button data-v="5" class="">5<small>&nbsp;</small></button><button data-v="6" class="">6<small>плотно</small></button></div>
+ </div>
+
+ <button class="btn" id="resetBase" style="width:100%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path></svg>Сброс к «Базовому» (k = 1,0 · τ = 3)</button>
+</section>
+
+<!-- 03 TYRES -->
+<section class="card" id="s-tyres">
+ <div class="sec-h"><span class="n">03</span><h2>Деградация шин и кросс-поинт</h2></div>
+ <p class="lead">Soft и Medium <b>одинакового возраста n</b>. Soft на старте быстрее, но деградирует круче: T′<sub>S</sub> &gt; T′<sub>M</sub>. Абразивность k увеличивает угол наклона обеих прямых.</p>
+ <svg id="tyreSvg" viewBox="0 0 360 252" role="img" aria-label="График времени круга Soft и Medium"><rect x="46" y="24" width="144" height="188" fill="rgba(255,59,71,.07)"></rect><rect x="190" y="24" width="156" height="188" fill="rgba(255,210,63,.06)"></rect><text x="118" y="204" fill="#ff6b74" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" opacity=".9">Soft быстрее</text><text x="268" y="36" fill="#ffd23f" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" opacity=".9">Medium быстрее</text><line x1="46" x2="346" y1="212" y2="212" stroke="#1b2330"></line><text x="40" y="215" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">89,0</text><line x1="46" x2="346" y1="185.14285714285717" y2="185.14285714285717" stroke="#1b2330"></line><text x="40" y="188.14285714285717" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">89,5</text><line x1="46" x2="346" y1="158.28571428571428" y2="158.28571428571428" stroke="#1b2330"></line><text x="40" y="161.28571428571428" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">90,0</text><line x1="46" x2="346" y1="131.42857142857142" y2="131.42857142857142" stroke="#1b2330"></line><text x="40" y="134.42857142857142" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">90,5</text><line x1="46" x2="346" y1="104.57142857142858" y2="104.57142857142858" stroke="#1b2330"></line><text x="40" y="107.57142857142858" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">91,0</text><line x1="46" x2="346" y1="77.71428571428571" y2="77.71428571428571" stroke="#1b2330"></line><text x="40" y="80.71428571428571" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">91,5</text><line x1="46" x2="346" y1="50.85714285714286" y2="50.85714285714286" stroke="#1b2330"></line><text x="40" y="53.85714285714286" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">92,0</text><line x1="46" x2="346" y1="24" y2="24" stroke="#1b2330"></line><text x="40" y="27" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">92,5</text><line x1="46" x2="46" y1="24" y2="212" stroke="#141b25"></line><text x="46" y="225" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">0</text><line x1="106" x2="106" y1="24" y2="212" stroke="#141b25"></line><text x="106" y="225" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">5</text><line x1="166" x2="166" y1="24" y2="212" stroke="#141b25"></line><text x="166" y="225" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">10</text><line x1="226" x2="226" y1="24" y2="212" stroke="#141b25"></line><text x="226" y="225" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">15</text><line x1="286" x2="286" y1="24" y2="212" stroke="#141b25"></line><text x="286" y="225" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">20</text><line x1="346" x2="346" y1="24" y2="212" stroke="#141b25"></line><text x="346" y="225" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">25</text><line x1="46" x2="46" y1="24" y2="212" stroke="#3b475b"></line><line x1="46" x2="346" y1="212" y2="212" stroke="#3b475b"></line><text x="346" y="246" fill="#8d9aab" font-size="9.5" text-anchor="end" font-family="system-ui,sans-serif">возраст шин n, кругов →</text><text x="4" y="13" fill="#eef3f8" font-size="9.5" font-weight="700" font-family="system-ui,sans-serif">↑ медленнее</text><text x="4" y="246" fill="#eef3f8" font-size="9.5" font-weight="700" font-family="system-ui,sans-serif">↓ быстрее</text><text x="346" y="17" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">T(n), с</text><line x1="46" y1="158.28571428571428" x2="346" y2="91.14285714285714" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"></line><line x1="46" y1="190.51428571428542" x2="346" y2="56.22857142857113" stroke="#ff3b47" stroke-width="3" stroke-linecap="round"></line><text x="344" y="50.22857142857113" fill="#ff6b74" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace,Menlo,monospace">Soft</text><text x="344" y="105.14285714285714" fill="#ffd23f" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace,Menlo,monospace">Medium</text><line x1="190" x2="190" y1="126.05714285714241" y2="212" stroke="#eef3f8" stroke-dasharray="3 3" opacity=".7"></line><circle cx="190" cy="126.05714285714241" r="9" fill="#ff2b3a" opacity=".25"></circle><circle cx="190" cy="126.05714285714241" r="4.6" fill="#fff" stroke="#ff2b3a" stroke-width="2"></circle><rect x="152" y="96.05714285714241" width="76" height="18" rx="5" fill="#ff2b3a"></rect><text x="190" y="108.55714285714241" fill="#fff" font-size="10" font-weight="800" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">n× = 12</text></svg>
+ <div class="res-grid" id="tyreBoxes" style="margin-top:8px">
+ <div class="rbox"><span>T′<sub>Soft</sub>(n)</span><b style="color:var(--soft)">0,100</b><small>с/круг</small></div>
+ <div class="rbox"><span>T′<sub>Medium</sub>(n)</span><b style="color:var(--med)">0,050</b><small>с/круг</small></div>
+ <div class="rbox"><span>Кросс-поинт</span><b>12</b><small>12-й круг</small></div></div>
+ <div class="fl wrap" id="tyreFormula" style="margin-top:7px"><span class="lb">Функциональная модель</span>
+ T<sub>S</sub>(n) = 89,4 + 0,100·n &nbsp;&nbsp; T<sub>M</sub>(n) = 90,0 + 0,050·n<br>
+ T<sub>S</sub>(n) = T<sub>M</sub>(n) ⇒ n× = (90,0 − 89,4) / (0,100 − 0,050) = 0,6 / 0,050 = <span class="hl">12</span></div>
+ <div class="note" id="tyreVerdict"><b>Сбалансированный кросс-поинт</b> → ни андеркат, ни оверкат не гарантирован: решение за смешанной стратегией. До кросс-поинта при равном пробеге быстрее Soft, после — Medium.</div>
+</section>
+
+<!-- 04 MATRIX -->
+<section class="card" id="s-matrix">
+ <div class="sec-h"><span class="n">04</span><h2>Платёжная матрица 2×2</h2></div>
+ <p class="lead">Игра с нулевой суммой. В ячейке — вероятность <b class="pa">a<sub>ij</sub></b> того, что Команда А выйдет вперёд после волны пит-стопов; у Команды Б — <b class="pb">100 % − a<sub>ij</sub></b>. Нажмите на ячейку, чтобы проиграть её на трассе.</p>
+ <table class="mtx" id="mtx">
+ <colgroup><col style="width:27%"><col><col><col style="width:19%"></colgroup>
+ <tbody><tr><th></th><th class="ch">Б: ранний<small>пит</small></th><th class="ch">Б: поздний<small>пит</small></th><th>min<br>строки</th></tr>
+ <tr><th class="rh">А: Ранний пит<small>Undercut</small></th><td class="cell"><button data-i="0" data-j="0" class=" " aria-label="Ячейка a11"><b style="color:var(--txt)">20%</b><small>Б: 80%</small></button></td><td class="cell"><button data-i="0" data-j="1" class=" sel" aria-label="Ячейка a12"><b style="color:var(--a)">70%</b><small>Б: 30%</small></button></td><td class="mm">20%</td></tr>
+ <tr><th class="rh">А: Поздний пит<small>Overcut</small></th><td class="cell"><button data-i="1" data-j="0" class=" " aria-label="Ячейка a21"><b style="color:var(--a)">55%</b><small>Б: 45%</small></button></td><td class="cell"><button data-i="1" data-j="1" class=" " aria-label="Ячейка a22"><b style="color:var(--txt)">30%</b><small>Б: 70%</small></button></td><td class="mm hit"><span class="badge">α</span>30%</td></tr>
+ <tr class="mrow"><th>max<br>столбца</th><td class="mm hit"><span class="badge">β</span>55%</td><td class="mm">70%</td><td></td></tr></tbody></table>
+ <div id="verdict"><div class="verdict cyc"><svg viewBox="0 0 24 24" fill="none" stroke="#ffb23f" stroke-width="2.2" stroke-linecap="round"><g class="spin"><path d="M20 12a8 8 0 0 1-13.7 5.6"></path><path d="M4 12a8 8 0 0 1 13.7-5.6"></path><path d="M17.7 2.5v4h-4"></path><path d="M6.3 21.5v-4h4"></path></g></svg><div><b>α = 30% ≠ β = 55% — седловой точки нет</b>Лучшие ответы ходят по кругу: любая чистая стратегия предсказуема и наказывается. Нужны смешанные стратегии.<div class="mono">α = max(min строк) = max(20%, 30%) = 30% &nbsp;·&nbsp; β = min(max столбцов) = min(55%, 70%) = 55%</div></div></div></div>
+ <div class="sub-h">Цикл лучших ответов</div>
+ <svg id="brSvg" viewBox="0 0 330 222" role="img" aria-label="Стрелки лучших ответов"><defs><marker id="mA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1de9c9"></path></marker><marker id="mB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b48cff"></path></marker></defs><text x="118" y="20" fill="#b48cff" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">Б: ранний</text><text x="262" y="20" fill="#b48cff" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">Б: поздний</text><text transform="translate(26 64) rotate(-90)" fill="#1de9c9" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">А: ранний</text><text transform="translate(26 164) rotate(-90)" fill="#1de9c9" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">А: поздний</text><line class="flow" x1="208" x2="172" y1="56" y2="56" stroke="#b48cff" stroke-width="2.6" marker-end="url(#mB)"></line><line class="flow" x1="172" x2="208" y1="172" y2="172" stroke="#b48cff" stroke-width="2.6" marker-end="url(#mB)"></line><line class="flow" x1="108" x2="108" y1="98" y2="130" stroke="#1de9c9" stroke-width="2.6" marker-end="url(#mA)"></line><line class="flow" x1="272" x2="272" y1="130" y2="98" stroke="#1de9c9" stroke-width="2.6" marker-end="url(#mA)"></line><rect x="70" y="36" width="96" height="56" rx="11" fill="#121821" stroke="#29344a" stroke-width="1"></rect><text x="118" y="68" fill="#eef3f8" font-size="21" font-weight="900" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">20%</text><text x="118" y="83" fill="#5c6878" font-size="8.5" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">a₁₁</text><rect x="214" y="36" width="96" height="56" rx="11" fill="#121821" stroke="#29344a" stroke-width="1"></rect><text x="262" y="68" fill="#eef3f8" font-size="21" font-weight="900" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">70%</text><text x="262" y="83" fill="#5c6878" font-size="8.5" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">a₁₂</text><rect x="70" y="136" width="96" height="56" rx="11" fill="#121821" stroke="#29344a" stroke-width="1"></rect><text x="118" y="168" fill="#eef3f8" font-size="21" font-weight="900" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">55%</text><text x="118" y="183" fill="#5c6878" font-size="8.5" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">a₂₁</text><rect x="214" y="136" width="96" height="56" rx="11" fill="#121821" stroke="#29344a" stroke-width="1"></rect><text x="262" y="168" fill="#eef3f8" font-size="21" font-weight="900" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">30%</text><text x="262" y="183" fill="#5c6878" font-size="8.5" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">a₂₂</text><g transform="translate(190 114)"><circle r="17" fill="#0c1016" stroke="#ffb23f" stroke-width="1.5"></circle><g class="spin"><path d="M-9 -3 A9.5 9.5 0 0 1 8 -5" fill="none" stroke="#ffb23f" stroke-width="2.2" stroke-linecap="round"></path><path d="M9 3 A9.5 9.5 0 0 1 -8 5" fill="none" stroke="#ffb23f" stroke-width="2.2" stroke-linecap="round"></path><path d="M8 -5 l1 -5 M8 -5 l-4.5 -1.5" stroke="#ffb23f" stroke-width="2" stroke-linecap="round"></path><path d="M-8 5 l-1 5 M-8 5 l4.5 1.5" stroke="#ffb23f" stroke-width="2" stroke-linecap="round"></path></g></g><text x="190" y="214" fill="#ffb23f" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">Цикл: седловой точки нет</text></svg>
+ <p class="note"><span class="pa">Бирюзовые</span> стрелки — куда переключается А при известном выборе Б (к большему a<sub>ij</sub>). <span class="pb">Фиолетовые</span> — куда уходит Б при известном выборе А (к меньшему a<sub>ij</sub>).</p>
+ <details class="model">
+ <summary>Как матрица зависит от k и τ</summary>
+ <div class="in" id="modelInfo">
+ <p style="margin:0 0 6px">Каждая ячейка — линейная функция параметров с отсечением в коридор 5–95 %:</p>
+ <div class="fl" style="white-space:normal">a<sub>ij</sub>(k, τ) = a⁰<sub>ij</sub> + c<sub>ij</sub>·(k − 1) + d<sub>ij</sub>·(τ − 3)<br>сейчас: k − 1 = 0,0, τ − 3 = 0</div>
+ <table class="ctab"><tbody><tr><th>ячейка</th><th>a⁰</th><th>c (k)</th><th>d (τ)</th><th>расчёт</th><th>итог, %</th></tr><tr><td>a₁₁</td><td>20</td><td>12</td><td>−2</td><td>20,0</td><td style="color:var(--txt)">20</td></tr><tr><td>a₁₂</td><td>70</td><td>45</td><td>−6</td><td>70,0</td><td style="color:var(--txt)">70</td></tr><tr><td>a₂₁</td><td>55</td><td>−31</td><td>3</td><td>55,0</td><td style="color:var(--txt)">55</td></tr><tr><td>a₂₂</td><td>30</td><td>−16</td><td>1</td><td>30,0</td><td style="color:var(--txt)">30</td></tr></tbody></table>
+ <p style="margin:8px 0 0">Смысл знаков: абразивность усиливает андеркат против позднего лидера (c₁₂ &gt; 0) и губит оверкат на изношенной резине (c₂₁ &lt; 0). Трафик наказывает того, кто заехал рано: А при андеркате (d₁₂ &lt; 0) и Б, если тот заехал первым (d₂₁ &gt; 0). При k = 1, τ = 3 получается ровно базовая матрица доклада [20, 70; 55, 30].</p></div>
+ </details>
+</section>
+
+<!-- 05 NASH -->
+<section class="card" id="s-nash">
+ <div class="sec-h"><span class="n">05</span><h2>Равновесие Нэша</h2></div>
+ <p class="lead">Принцип безразличия: Команда А выбирает такую вероятность раннего пита p, чтобы лидеру было всё равно, ехать рано или поздно.</p>
+ <div class="res-grid" id="nashBoxes">
+ <div class="rbox"><span>p* (А, рано)</span><b class="pa">33,3 %</b><small>поздно 66,7 %</small></div>
+ <div class="rbox"><span>q* (Б, рано)</span><b class="pb">53,3 %</b><small>поздно 46,7 %</small></div>
+ <div class="rbox" style="border-color:rgba(255,43,58,.5)"><span>Цена игры V</span><b style="color:var(--red)">43,3%</b><small>у Б: 56,7%</small></div></div>
+ <div class="formulas" id="formulas" style="margin-top:8px"><div class="fl"><span class="lb">Принцип безразличия: E₁(p) = E₂(p)</span>20p + 55(1 − p) = 70p + 30(1 − p)</div><div class="fl big"><span class="lb">Оптимальная вероятность раннего пита для А</span>p* = (a₂₂ − a₂₁) / (a₁₁ − a₁₂ − a₂₁ + a₂₂)<br>&nbsp;&nbsp; = (30 − 55) / (20 − 70 − 55 + 30) = −25 / −75 = <span class="res pa">1/3</span> ≈ <span class="res pa">33,3 %</span><br>1 − p* = 2/3 ≈ 66,7 % <span style="color:var(--mute)">(поздний пит)</span></div><div class="fl"><span class="lb">Оптимальная вероятность раннего пита для Б</span>q* = (a₂₂ − a₁₂) / D = (30 − 70) / −75 = <span class="res pb">8/15</span> ≈ <span class="res pb">53,3 %</span><br>1 − q* = 7/15 ≈ 46,7 %</div><div class="fl big"><span class="lb">Цена игры</span>V = a₁₁·p* + a₂₁·(1 − p*) = 20·(1/3) + 55·(2/3)<br>&nbsp;&nbsp; = <span class="res hl">130/3</span> ≈ <span class="res hl">43,3 %</span></div><div class="fl"><span class="lb">Проверка минимакса</span>α = 30 % ≤ V = 43,3 % ≤ β = 55 % ✓</div></div>
+
+ <div class="sub-h">График принципа безразличия</div>
+ <svg id="nashSvg" viewBox="0 0 360 256" role="img" aria-label="Прямые ожидаемого выигрыша E1 и E2"><defs><lineargradient id="envG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2b3a" stop-opacity=".28"></stop><stop offset="1" stop-color="#ff2b3a" stop-opacity="0"></stop></lineargradient></defs><line x1="40" x2="344" y1="216" y2="216" stroke="#1b2330"></line><text x="34" y="219" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">0</text><line x1="40" x2="344" y1="176.4" y2="176.4" stroke="#1b2330"></line><text x="34" y="179.4" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">20</text><line x1="40" x2="344" y1="136.8" y2="136.8" stroke="#1b2330"></line><text x="34" y="139.8" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">40</text><line x1="40" x2="344" y1="97.2" y2="97.2" stroke="#1b2330"></line><text x="34" y="100.2" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">60</text><line x1="40" x2="344" y1="57.599999999999994" y2="57.599999999999994" stroke="#1b2330"></line><text x="34" y="60.599999999999994" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">80</text><line x1="40" x2="344" y1="18" y2="18" stroke="#1b2330"></line><text x="34" y="21" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">100</text><line x1="40" x2="40" y1="18" y2="216" stroke="#141b25"></line><text x="40" y="229" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">0%</text><line x1="100.80000000000001" x2="100.80000000000001" y1="18" y2="216" stroke="#141b25"></line><text x="100.80000000000001" y="229" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">20%</text><line x1="161.60000000000002" x2="161.60000000000002" y1="18" y2="216" stroke="#141b25"></line><text x="161.60000000000002" y="229" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">40%</text><line x1="222.40000000000003" x2="222.40000000000003" y1="18" y2="216" stroke="#141b25"></line><text x="222.40000000000003" y="229" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">60%</text><line x1="283.20000000000005" x2="283.20000000000005" y1="18" y2="216" stroke="#141b25"></line><text x="283.20000000000005" y="229" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">80%</text><line x1="344" x2="344" y1="18" y2="216" stroke="#141b25"></line><text x="344" y="229" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">100%</text><line x1="40" x2="40" y1="18" y2="216" stroke="#3b475b"></line><line x1="40" x2="344" y1="216" y2="216" stroke="#3b475b"></line><text x="344" y="250" fill="#8d9aab" font-size="9.5" text-anchor="end" font-family="system-ui,sans-serif">p — вероятность раннего пита А →</text><text x="4" y="11" fill="#8d9aab" font-size="9" font-family="ui-monospace,Menlo,monospace">E(p), % побед А</text><path d="M40,216 L40,156.6 L141.33333333333331,130.2 L344,176.4 L344,216Z" fill="url(#envG)"></path><line x1="40" y1="107.1" x2="344" y2="176.4" stroke="#ff9f43" stroke-width="2.6"></line><line x1="40" y1="156.6" x2="344" y2="77.4" stroke="#59b8ff" stroke-width="2.6"></line><path d="M40,156.6 L141.33333333333331,130.2 L344,176.4" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="4 3" opacity=".8"></path><text x="45" y="102.1" fill="#ff9f43" class="chartlbl" font-size="9.5" font-weight="800" font-family="ui-monospace,Menlo,monospace">E₁ · Б рано</text><text x="45" y="151.6" fill="#59b8ff" class="chartlbl" font-size="9.5" font-weight="800" font-family="ui-monospace,Menlo,monospace">E₂ · Б поздно</text><line x1="141.33333333333331" x2="141.33333333333331" y1="130.2" y2="216" stroke="#ff2b3a" stroke-dasharray="3 3"></line><line x1="40" x2="141.33333333333331" y1="130.2" y2="130.2" stroke="#ff2b3a" stroke-dasharray="3 3"></line><circle cx="141.33333333333331" cy="130.2" r="10" fill="#ff2b3a" opacity=".22"></circle><circle cx="141.33333333333331" cy="130.2" r="5" fill="#fff" stroke="#ff2b3a" stroke-width="2.2"></circle><rect x="89.33333333333331" y="100.19999999999999" width="104" height="18" rx="5" fill="#ff2b3a"></rect><text x="141.33333333333331" y="112.69999999999999" fill="#fff" font-size="9.5" font-weight="800" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">(33,3%; 43,3%)</text></svg>
+ <div class="tags" id="nashLegend">
+ <span class="tag"><span class="dot" style="background:#ff9f43"></span>E₁(p) = 20p + 55(1−p)</span>
+ <span class="tag"><span class="dot" style="background:#59b8ff"></span>E₂(p) = 70p + 30(1−p)</span>
+ <span class="tag"><span class="dot" style="background:#fff"></span>min(E₁, E₂) — гарантия А</span>
+ <span class="tag"><span class="dot" style="background:#ff2b3a"></span>(p*, V)</span></div>
+ <div class="ctl" style="margin-top:12px">
+ <div class="cl">Протестировать свою p (p_manual)<em id="pManLbl2">выкл.</em></div>
+ <div class="pchips" data-pchips=""><button data-v="0" class="">0%</button><button data-v="20" class="">20%</button><button data-v="33" class="">33%</button><button data-v="50" class="">50%</button><button data-v="70" class="">70%</button><button data-v="100" class="">100%</button></div>
+ </div>
+ <div class="note" id="nashNote">Максимум нижней огибающей min(E₁, E₂) — это и есть гарантированный выигрыш А: точка (p*, V). Выберите свою p<sub>manual</sub>, чтобы увидеть, сколько она гарантирует.</div>
+</section>
+
+<!-- 06 MONTE CARLO -->
+<section class="card" id="s-mc">
+ <div class="sec-h"><span class="n">06</span><h2>Монте-Карло</h2></div>
+ <p class="lead">Разыгрываем тысячи гонок: в каждой команды выбирают время пит-стопа, а исход разыгрывается с вероятностью из матрицы. Частота побед А сходится к цене игры V — или проседает, если игра предсказуема.</p>
+
+ <div class="ctl">
+ <div class="cl">Стратегия Команды А</div>
+ <div class="seg teal text" id="mcMode"><button data-v="opt" class="on">Оптимальная смешанная<small id="mcOptLbl">p* = 33,3 %</small></button><button data-v="manual">Своя предсказуемая<small id="mcManLbl">p = 33 %</small></button></div>
+ </div>
+ <div class="ctl manual dim" id="manualBox">
+ <div class="cl">Своя p — доля ранних питов<em id="pManLbl">33 %</em></div>
+ <div class="pchips" data-pchips=""><button data-v="0" class="">0%</button><button data-v="20" class="">20%</button><button data-v="33" class="">33%</button><button data-v="50" class="">50%</button><button data-v="70" class="">70%</button><button data-v="100" class="">100%</button></div>
+ <div class="stepper">
+ <button class="sbtn" id="pMinus" aria-label="Уменьшить p">−</button>
+ <div class="sval"><b id="pVal">33 %</b><small>шаг 1 %</small></div>
+ <button class="sbtn" id="pPlus" aria-label="Увеличить p">+</button>
+ </div>
+ </div>
+ <div class="ctl">
+ <div class="cl">Режим соперника (Команда Б)</div>
+ <div class="seg vio text" id="mcOpp"><button data-v="opt" class="on">Оптимальный<small id="mcQLbl">q* = 53,3 %</small></button><button data-v="adapt">Адаптивный<small>лучший ответ на историю</small></button></div>
+ </div>
+ <div class="runrow">
+ <button class="btn pri" id="run100">+100 гонок</button>
+ <button class="btn pri" id="run1000">1 000 гонок</button>
+ <button class="btn" id="runReset" disabled="">Сброс</button>
+ </div>
+ <svg id="mcSvg" viewBox="0 0 360 232" role="img" aria-label="График сходимости доли побед"><line x1="36" x2="346" y1="198" y2="198" stroke="#1b2330"></line><text x="31" y="201" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">0</text><line x1="36" x2="346" y1="152" y2="152" stroke="#1b2330"></line><text x="31" y="155" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">25</text><line x1="36" x2="346" y1="106" y2="106" stroke="#1b2330"></line><text x="31" y="109" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">50</text><line x1="36" x2="346" y1="60" y2="60" stroke="#1b2330"></line><text x="31" y="63" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">75</text><line x1="36" x2="346" y1="14" y2="14" stroke="#1b2330"></line><text x="31" y="17" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">100</text><text x="36" y="211" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">0</text><text x="113.5" y="211" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">25</text><text x="191" y="211" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">50</text><text x="268.5" y="211" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">75</text><text x="346" y="211" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">100</text><line x1="36" x2="36" y1="14" y2="198" stroke="#3b475b"></line><line x1="36" x2="346" y1="198" y2="198" stroke="#3b475b"></line><text x="346" y="228" fill="#8d9aab" font-size="9.5" text-anchor="end" font-family="system-ui,sans-serif">номер гонки →</text><text x="4" y="10" fill="#8d9aab" font-size="9" font-family="ui-monospace,Menlo,monospace">% побед А</text><line x1="36" x2="346" y1="118.26666666666667" y2="118.26666666666667" stroke="#ff2b3a" stroke-width="1.8" stroke-dasharray="6 4"></line><rect x="270" y="99.26666666666667" width="76" height="15" rx="4" fill="#ff2b3a"></rect><text x="308" y="109.76666666666667" fill="#fff" font-size="9" font-weight="800" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">V = 43,3%</text><text class="empty" x="191" y="128" text-anchor="middle">Нажмите «+100 гонок» или «1 000 гонок»</text></svg>
+ <div class="legend" id="mcLegend"></div>
+ <div class="stats" id="mcStats">
+ <div class="rbox"><span>Гонок</span><b>0</b><small>побед А: 0</small></div>
+ <div class="rbox"><span>Доля побед А</span><b style="color:var(--txt)">—</b><small>ещё нет данных</small></div>
+ <div class="rbox"><span>Теория</span><b>43,3%</b><small>для этой пары</small></div></div>
+ <div class="note" id="mcNote">Против оптимального q* любая p даёт А ровно V: Б делает А безразличной. Предсказуемость наказывает только тот, кто подстраивается, — переключитесь на «Адаптивный».</div>
+</section>
+
+</main>
+
+<footer>Один HTML-файл, работает полностью офлайн: сохраните страницу на телефон и откройте без интернета. Графики — чистый SVG, без внешних библиотек и шрифтов.</footer>
+
+<nav class="bnav" aria-label="Разделы">
+ <div class="in">
+ <a href="#s-track" data-sec="s-track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 18c-2-3 0-7 3-8s3-5 7-5 6 4 4 7-6 3-7 6-5 3-7 0z"></path></svg>Трасса</a>
+ <a href="#s-params" data-sec="s-params"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Пар-ры</a>
+ <a href="#s-tyres" data-sec="s-tyres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="12" r="4"></circle></svg>Шины</a>
+ <a href="#s-matrix" data-sec="s-matrix"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg>Матрица</a>
+ <a href="#s-nash" data-sec="s-nash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 18L21 7M3 8l18 9"></path><circle cx="12" cy="12.6" r="2.2" fill="currentColor"></circle></svg>Нэш</a>
+ <a href="#s-mc" data-sec="s-mc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18"></path><path d="M4 16c3-9 5 2 8-4s5 1 8-2"></path></svg>М-Карло</a>
+ </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =========================================================
+ УТИЛИТЫ
+ ========================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const MINUS = '−';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+function fmt(x, d = 1) {
+ if (!Number.isFinite(x)) return '—';
+ let s = Math.abs(x).toFixed(d).replace('.', ',');
+ if (x < 0 && Number(Math.abs(x).toFixed(d)) !== 0) s = MINUS + s;
+ return s;
+}
+const pct = (x, d = 1) => fmt(x * 100, d) + ' %';
+const sgn = n => (n < 0 ? MINUS + Math.abs(n) : String(n));
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a || 1; }
+function frac(n, d) {
+ if (d === 0) return '—';
+ if (d < 0) { n = -n; d = -d; }
+ const g = gcd(n, d); n /= g; d /= g;
+ return d === 1 ? sgn(n) : sgn(n) + '/' + d;
+}
+function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let toastTimer = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
+function bindHold(btn, fn) {
+ let t1 = 0, t2 = 0, held = false;
+ const stop = () => { clearTimeout(t1); clearInterval(t2); };
+ btn.addEventListener('pointerdown', () => { held = false; stop(); t1 = setTimeout(() => { held = true; fn(); t2 = setInterval(fn, 85); }, 420); });
+ ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+ btn.addEventListener('contextmenu', e => e.preventDefault());
+ btn.addEventListener('click', () => { if (held) { held = false; return; } fn(); });
+}
+
+/* =========================================================
+ МАТЕМАТИЧЕСКАЯ МОДЕЛЬ
+ ========================================================= */
+// Функциональная модель шин (одинаковый возраст n):
+// T_S(n) = 89,4 + 0,10·k·n T_M(n) = 90,0 + 0,05·k·n
+// n_cross = 0,6 / (0,05·k) = 12 / k
+const TY = { s0: 89.4, m0: 90.0, ds: 0.10, dm: 0.05 };
+function tyre(k) {
+ const k10 = Math.round(k * 10);
+ return { ds: TY.ds * k10 / 10, dm: TY.dm * k10 / 10, nx: 120 / k10 };
+}
+// Динамическая матрица: a_ij(k,τ) = a⁰_ij + c_ij·(k − 1) + d_ij·(τ − 3), округление, [5; 95]
+const A0 = [[20, 70], [55, 30]];
+const CK = [[12, 45], [-31, -16]];
+const CT = [[-2, -6], [3, 1]];
+function payoff(k, tau) {
+ const kx = Math.round(k * 10) - 10, t = tau - 3;
+ const M = [[0, 0], [0, 0]], R = [[0, 0], [0, 0]], clip = [[0, 0], [0, 0]];
+ for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+ const v10 = A0[i][j] * 10 + CK[i][j] * kx + CT[i][j] * t * 10; // целые десятые доли — без ошибок округления
+ const raw = v10 / 10, r = Math.round(raw);
+ M[i][j] = clamp(r, 5, 95); R[i][j] = raw; clip[i][j] = r > 95 ? 1 : (r < 5 ? -1 : 0);
+ }
+ return { M, R, clip };
+}
+function solve(M) {
+ const a = M[0][0], b = M[0][1], c = M[1][0], d = M[1][1];
+ const rowMin = [Math.min(a, b), Math.min(c, d)];
+ const colMax = [Math.max(a, c), Math.max(b, d)];
+ const alpha = Math.max(rowMin[0], rowMin[1]);
+ const beta = Math.min(colMax[0], colMax[1]);
+ const aRow = rowMin[0] >= rowMin[1] ? 0 : 1;
+ const bCol = colMax[0] <= colMax[1] ? 0 : 1;
+ const D = a - b - c + d;
+ const saddle = alpha === beta;
+ let p, q, V, cell = null;
+ if (saddle) {
+ cell = [aRow, bCol]; // при α = β эта ячейка всегда седловая
+ p = aRow === 0 ? 1 : 0; q = bCol === 0 ? 1 : 0; V = alpha;
+ } else if (D !== 0) { // без седла в 2×2 знаменатель D ≠ 0 гарантированно
+ p = (d - c) / D; q = (d - b) / D; V = (a * d - b * c) / D;
+ } else { p = 0.5; q = 0.5; V = (a + b + c + d) / 4; }
+ // доминирование
+ let domA = null, domB = null;
+ if (a >= c && b >= d && (a > c || b > d)) domA = 0; // «Ранний» доминирует «Поздний»
+ else if (c >= a && d >= b && (c > a || d > b)) domA = 1;
+ if (a <= b && c <= d && (a < b || c < d)) domB = 0; // Б минимизирует
+ else if (b <= a && d <= c && (b < a || d < c)) domB = 1;
+ return { a, b, c, d, D, rowMin, colMax, alpha, beta, aRow, bCol, saddle, cell, p, q, V, domA, domB };
+}
+const E1 = (s, p) => s.c + (s.a - s.c) * p; // лидер едет рано
+const E2 = (s, p) => s.d + (s.b - s.d) * p; // лидер едет поздно
+
+/* =========================================================
+ ПРЕСЕТЫ И ГЕОМЕТРИЯ ТРАСС
+ ========================================================= */
+const PRESETS = {
+ base: { name: 'Базовый', k: 1.0, tau: 3, title: 'УЧЕБНАЯ СХЕМА', meta: 'эталон доклада',
+ desc: 'Ровные числа из доклада: кросс-поинт на 12-м круге, матрица [20, 70; 55, 30], седловой точки нет — нужна смешанная стратегия.' },
+ monza: { name: 'Монца', k: 0.5, tau: 5, title: 'МОНЦА', meta: '5,793 км · 53 круга',
+ desc: 'Храм скорости: гладкий асфальт и длинные прямые, износ пологий, кросс-поинт поздний. Ранний пит выбрасывает в «паровозы» DRS — уклон в оверкат.' },
+ qatar: { name: 'Катар', k: 1.6, tau: 4, title: 'ЛУСАИЛ', meta: '5,419 км · 57 кругов',
+ desc: 'Лусаил: связки скоростных поворотов, высокая боковая нагрузка на резину и быстрый износ. Игра остаётся смешанной, но лидеру приходится чаще накрывать.' },
+ bahrain: { name: 'Бахрейн', k: 2.0, tau: 3, title: 'САХИР', meta: '5,412 км · 57 кругов',
+ desc: 'Сахир: очень абразивный асфальт пустыни, ранний кросс-поинт и сильный уклон в андеркат — появляется седловая точка.' },
+};
+const TRACKS = {
+ base: { pts: [[200,212],[300,212],[350,203],[372,165],[368,92],[342,50],[290,36],[110,36],[58,50],[32,92],[28,165],[50,203],[100,212]], pit: [85, 85] },
+ monza: { pts: [[255,209],[224,210],[193,210],[171,211],[162,211],[159,207],[155,205],[141,210],[126,212],[110,212],[97,210],[87,205],[80,200],[74,193],[68,183],[63,165],[59,144],[56,128],[53,112],[52,109],[47,108],[46,106],[36,83],[30,72],[27,63],[27,56],[31,52],[36,49],[54,46],[73,42],[75,43],[78,45],[93,68],[112,93],[128,109],[146,125],[165,143],[176,152],[184,159],[190,160],[199,159],[207,163],[212,167],[222,168],[268,168],[313,168],[345,168],[358,168],[369,171],[373,181],[372,186],[370,191],[363,197],[356,202],[342,205],[329,207],[305,208],[280,209]], pit: [70, 52] },
+ qatar: { pts: [[244,212],[216,212],[193,212],[158,212],[129,211],[111,211],[100,207],[97,196],[102,189],[131,174],[136,164],[129,154],[105,141],[99,134],[89,104],[79,74],[80,66],[87,60],[101,55],[109,57],[115,64],[120,81],[126,98],[133,104],[138,101],[142,73],[146,45],[153,37],[162,37],[168,44],[171,56],[179,70],[189,79],[193,90],[185,118],[188,126],[200,127],[218,119],[231,107],[239,96],[247,77],[254,58],[262,48],[270,45],[281,45],[293,45],[301,50],[315,75],[314,86],[299,103],[284,121],[281,128],[281,135],[301,164],[320,194],[321,205],[312,211],[278,211]], pit: [58, 108] },
+ bahrain: { pts: [[170,212],[136,212],[101,212],[66,212],[65,209],[65,207],[68,204],[76,194],[77,192],[77,189],[70,171],[69,166],[70,159],[72,139],[78,95],[84,54],[85,44],[87,39],[90,38],[93,38],[97,39],[104,45],[111,55],[136,77],[149,81],[154,87],[156,97],[154,110],[156,115],[159,119],[168,125],[196,145],[198,148],[197,151],[195,152],[187,153],[122,146],[116,147],[112,149],[108,153],[103,160],[101,162],[102,164],[104,165],[130,168],[195,168],[259,168],[263,167],[265,164],[267,158],[267,152],[263,142],[258,135],[253,130],[246,127],[233,123],[228,121],[218,112],[213,100],[213,95],[214,89],[218,77],[226,60],[231,55],[236,52],[242,52],[244,53],[248,57],[267,86],[306,151],[335,198],[335,201],[334,204],[322,210],[316,211],[267,211],[218,212]], pit: [114, 74] },
+};
+function crPath(pts) {
+ const n = pts.length, r = v => Math.round(v * 10) / 10;
+ let d = `M${pts[0][0]},${pts[0][1]}`;
+ for (let i = 0; i < n; i++) {
+ const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+ const c1 = [r(p1[0] + (p2[0] - p0[0]) / 6), r(p1[1] + (p2[1] - p0[1]) / 6)];
+ const c2 = [r(p2[0] - (p3[0] - p1[0]) / 6), r(p2[1] - (p3[1] - p1[1]) / 6)];
+ d += ` C${c1} ${c2} ${p2}`;
+ }
+ return d + 'Z';
+}
+
+/* =========================================================
+ СОСТОЯНИЕ
+ ========================================================= */
+const S = {
+ preset: 'base', k: 1.0, tau: 3, scn: 'uc',
+ mc: { mode: 'opt', pMan: 33, opp: 'opt', series: [], running: 0 },
+};
+let TYR, PM, SOL, lastKey = '';
+const K_CHIPS = [0.5, 0.8, 1.0, 1.3, 1.6, 2.0, 2.5];
+const P_CHIPS = [0, 20, 33, 50, 70, 100];
+const SERIES_COLORS = ['#1de9c9', '#ff9f43', '#59b8ff', '#ff5fa2'];
+
+/* =========================================================
+ ТРАССА: ПОСТРОЕНИЕ
+ ========================================================= */
+const TR = { N: 900, lut: null, L: 0, eIn: 0, eOut: 0, side: 1, pit: [], cx: 0, cy: 0 };
+function trackAt(f, off = 0) {
+ f = ((f % 1) + 1) % 1;
+ const N = TR.N, x = f * N, i0 = Math.floor(x) % N, i1 = (i0 + 1) % N, t = x - Math.floor(x);
+ const px = lerp(TR.lut[i0 * 2], TR.lut[i1 * 2], t), py = lerp(TR.lut[i0 * 2 + 1], TR.lut[i1 * 2 + 1], t);
+ if (!off) return [px, py];
+ const tx = TR.lut[i1 * 2] - TR.lut[i0 * 2], ty = TR.lut[i1 * 2 + 1] - TR.lut[i0 * 2 + 1];
+ const l = Math.hypot(tx, ty) || 1;
+ return [px + (-ty / l) * off * TR.side, py + (tx / l) * off * TR.side];
+}
+function pitAt(u) {
+ const P = TR.pit, x = clamp(u, 0, 1) * (P.length - 1), i = Math.floor(x), j = Math.min(P.length - 1, i + 1), t = x - i;
+ return [lerp(P[i][0], P[j][0], t), lerp(P[i][1], P[j][1], t)];
+}
+function buildTrack(id) {
+ const def = TRACKS[id], pr = PRESETS[id];
+ const d = crPath(def.pts);
+ const layer = $('#trkLayer');
+ layer.innerHTML = `
+ <path d="${d}" fill="rgba(29,233,201,.035)" stroke="none"/>
+ <g id="pitLayer"></g>
+ <path d="${d}" fill="none" stroke="#dfe5ec" stroke-width="18.5" stroke-linejoin="round"/>
+ <path d="${d}" fill="none" stroke="#e1202f" stroke-width="18.5" stroke-dasharray="5 5" stroke-linejoin="round"/>
+ <path id="tkAsph" d="${d}" fill="none" stroke="#3a3f47" stroke-width="14.5" stroke-linejoin="round"/>
+ <path d="${d}" fill="none" stroke="url(#grain)" stroke-width="14.5" stroke-linejoin="round"/>
+ <path id="tkMain" d="${d}" fill="none" stroke="rgba(8,9,11,.55)" stroke-width="3.2" stroke-linejoin="round"/>
+ <g id="sfLayer"></g>
+ <text x="12" y="19" fill="#eef3f8" font-size="13" font-weight="900" font-style="italic" font-family="system-ui,sans-serif" letter-spacing=".5">${pr.title}</text>
+ <text x="388" y="18" fill="#8d9aab" font-size="8.5" font-weight="700" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${pr.meta}</text>`;
+ const path = $('#tkMain');
+ const L = path.getTotalLength();
+ TR.L = L;
+ TR.lut = new Float32Array(TR.N * 2);
+ let cx = 0, cy = 0;
+ for (let i = 0; i < TR.N; i++) {
+ const p = path.getPointAtLength(i / TR.N * L);
+ TR.lut[i * 2] = p.x; TR.lut[i * 2 + 1] = p.y; cx += p.x; cy += p.y;
+ }
+ TR.cx = cx / TR.N; TR.cy = cy / TR.N;
+ // сторона «наружу» у линии старт/финиш
+ const p0 = trackAt(0), tx = TR.lut[2] - TR.lut[0], ty = TR.lut[3] - TR.lut[1];
+ TR.side = ((-ty) * (p0[0] - TR.cx) + tx * (p0[1] - TR.cy)) >= 0 ? 1 : -1;
+ TR.eIn = def.pit[0] / L; TR.eOut = def.pit[1] / L;
+ // пит-лейн: смещённая ветка вдоль главной прямой
+ const span = TR.eIn + TR.eOut, PN = 80, pit = [];
+ const ramp = u => { const e = 0.22; const sm = x => x * x * (3 - 2 * x); return u < e ? sm(u / e) : u > 1 - e ? sm((1 - u) / e) : 1; };
+ for (let i = 0; i <= PN; i++) { const u = i / PN; pit.push(trackAt(-TR.eIn + span * u, 22 * ramp(u))); }
+ TR.pit = pit;
+ const pd = 'M' + pit.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L');
+ const wall = [];
+ for (let i = Math.round(PN * 0.26); i <= Math.round(PN * 0.74); i++) { const u = i / PN; wall.push(trackAt(-TR.eIn + span * u, 13.5)); }
+ let boxes = '';
+ for (let i = 0; i < 9; i++) {
+ const u = 0.3 + i * 0.05, P = trackAt(-TR.eIn + span * u, 30.5);
+ const col = Math.abs(u - 0.45) < 0.01 ? '#1de9c9' : Math.abs(u - 0.6) < 0.01 ? '#b48cff' : '#2a3446';
+ boxes += `<rect x="${(P[0] - 3).toFixed(1)}" y="${(P[1] - 2.2).toFixed(1)}" width="6" height="4.4" rx="1" fill="${col}"/>`;
+ }
+ const lblP = trackAt(-TR.eIn + span * 0.13, 33);
+ $('#pitLayer').innerHTML = `
+ <path d="${pd}" fill="none" stroke="#8d9aab" stroke-width="9.5" stroke-linecap="round" opacity=".55"/><path d="${pd}" fill="none" stroke="#2b3444" stroke-width="7.5" stroke-linecap="round"/>
+ <path d="${pd}" fill="none" stroke="#e9eef5" stroke-width=".7" stroke-dasharray="3 3" opacity=".5"/>
+ <path d="M${wall.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}" fill="none" stroke="#8d9aab" stroke-width="1.1" opacity=".7"/>
+ ${boxes}
+ <text x="${lblP[0].toFixed(1)}" y="${(lblP[1] + 2.5).toFixed(1)}" fill="#5c6878" font-size="6.8" font-weight="700" text-anchor="start" font-family="ui-monospace,Menlo,monospace">ПИТ-ЛЕЙН</text>`;
+ // линия старт/финиш
+ const a1 = trackAt(0, -7.5), a2 = trackAt(0, 7.5), lb = trackAt(0, -15);
+ $('#sfLayer').innerHTML = `
+ <line x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}" stroke="#06080b" stroke-width="3.4"/>
+ <line x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}" stroke="#fff" stroke-width="3.4" stroke-dasharray="1.7 1.7"/>
+ <text x="${lb[0]}" y="${lb[1] + 2}" fill="#8d9aab" font-size="6.5" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">СТАРТ / ФИНИШ</text>`;
+ updateSurface();
+}
+function updateSurface() {
+ const a = clamp((S.k - 0.4) / 2.1, 0, 1);
+ const c0 = [52, 58, 67], c1 = [104, 72, 54];
+ const col = `rgb(${c0.map((v, i) => Math.round(lerp(v, c1[i], a))).join(',')})`;
+ const asph = $('#tkAsph'); if (asph) asph.setAttribute('stroke', col);
+ // «зерно» покрытия: плотность и контраст растут с абразивностью
+ const rnd = mulberry(7), n = Math.round(5 + a * 46);
+ let g = '';
+ for (let i = 0; i < n; i++) {
+ const x = (rnd() * 18).toFixed(2), y = (rnd() * 18).toFixed(2), r = (0.3 + rnd() * (0.45 + a * 0.6)).toFixed(2);
+ const light = rnd() < 0.55;
+ g += `<circle cx="${x}" cy="${y}" r="${r}" fill="${light ? (rnd() < a ? '#e0a06a' : '#c9ced6') : '#0b0c0e'}" opacity="${(0.18 + a * 0.55).toFixed(2)}"/>`;
+ }
+ $('#grain').innerHTML = g;
+ $('#abrMark').style.left = (a * 100).toFixed(1) + '%';
+}
+
+/* =========================================================
+ ТРАССА: АНИМАЦИЯ ДУЭЛИ
+ ========================================================= */
+const AN = { LAP: 5, REAL: 90, PIT_F: 0.5, STOP: 0.45, WORN: 0.012, FRESH: 0.012, CATCH: 0.006, COLD: 0.004, TRAF: 0.0035,
+ S0A: 0.10, S0B: 0.126, T_END: 15.5, DT: 1 / 60, TARGET: 0.022, U_A: 0.45, U_B: 0.6 };
+const SCN = {
+ uc: { i: 0, j: 1, name: 'Андеркат А', sub: 'А рано · Б поздно' },
+ cover: { i: 0, j: 0, name: 'Б накрывает', sub: 'оба рано' },
+ oc: { i: 1, j: 0, name: 'Оверкат А', sub: 'А поздно · Б рано' },
+ late: { i: 1, j: 1, name: 'Оба поздно', sub: 'А поздно · Б поздно' },
+ nash: { name: 'Розыгрыш по равновесию Нэша', sub: 'выборы по p* и q*, затем исход по a_ij' },
+};
+const CELL2SCN = [['cover', 'uc'], ['oc', 'late']];
+const STORY = {
+ cover: { w: 'Б накрыла андеркат, но А выиграла пит-стоп: механики и круг выезда оказались быстрее.', l: 'Б накрыла андеркат: заехала на том же круге и сохранила лидерство.' },
+ uc: { w: 'Андеркат сработал: на свежих Medium А быстрее Б на изношенных Soft — Б выезжает из боксов позади.', l: 'Андеркат не сработал: А выехала в трафик за круговыми и не отыграла отставание.' },
+ oc: { w: 'Оверкат сработал: Б выехала на холодных шинах в трафик, а А на чистом воздухе отыграла время.', l: 'Оверкат не сработал: Б на свежих шинах уехала, пока А теряла время на изношенной резине.' },
+ late: { w: 'Оба заехали поздно, но А отыграла позицию на пит-стопе и круге выезда.', l: 'Оба заехали поздно: позиции сохранились, Б впереди.' },
+};
+const ANIM = { plan: null, t: 0, playing: false, speed: 1, raf: 0, last: 0, logN: -1 };
+
+function simulate(pl, bonus, record) {
+ const span = pl.eIn + pl.eOut, dt = AN.DT, steps = Math.round(AN.T_END / dt);
+ const travel = span * AN.LAP / AN.PIT_F;
+ const cars = [
+ { id: 0, s: AN.S0A, pitLap: pl.pitA, uStop: AN.U_A, mode: 0, pt: 0, u: -1, pitted: false },
+ { id: 1, s: AN.S0B, pitLap: pl.pitB, uStop: AN.U_B, mode: 0, pt: 0, u: -1, pitted: false },
+ ];
+ const frames = record ? new Float32Array((steps + 1) * 4) : null;
+ const ev = [];
+ const nm = ['А', 'Б'];
+ let firstPit = -1, leader = 1;
+ for (let i = 0; i <= steps; i++) {
+ const t = i * dt;
+ if (record) {
+ frames[i * 4] = cars[0].s; frames[i * 4 + 1] = cars[0].u; frames[i * 4 + 2] = cars[1].s; frames[i * 4 + 3] = cars[1].u;
+ const diff = cars[0].s - cars[1].s;
+ if (leader === 1 && diff > 0.002) { leader = 0; ev.push({ t, txt: (cars[1].mode ? 'А впереди по позиции, пока Б в боксах' : 'А обходит Б и выходит вперёд!') }); }
+ else if (leader === 0 && diff < -0.002) { leader = 1; ev.push({ t, txt: (cars[0].mode ? 'Б снова впереди, пока А в боксах' : 'Б возвращает лидерство') }); }
+ }
+ for (const c of cars) {
+ if (c.mode === 0) {
+ let dlt;
+ if (!c.pitted) dlt = -AN.WORN * pl.k + (c.id === 0 ? AN.CATCH : 0);
+ else {
+ dlt = AN.FRESH * pl.k;
+ if (c.s - (c.pitLap + pl.eOut) < 0.6) dlt -= AN.COLD + AN.TRAF * pl.tau;
+ }
+ if (c.id === 0 && firstPit >= 0) dlt += bonus;
+ c.s += dt / AN.LAP * (1 + dlt);
+ if (!c.pitted && c.s >= c.pitLap - pl.eIn) {
+ c.mode = 1; c.pt = 0; c.u = 0; c.s = c.pitLap - pl.eIn;
+ if (firstPit < 0) firstPit = t;
+ if (record) ev.push({ t, txt: `Круг ${c.pitLap}: ${nm[c.id]} заезжает в боксы (${c.pitLap === 1 ? 'ранний пит' : 'поздний пит'})` });
+ }
+ } else {
+ c.pt += dt;
+ const t1 = c.uStop * travel, t2 = t1 + AN.STOP, t3 = t2 + (1 - c.uStop) * travel;
+ c.u = c.pt < t1 ? c.pt / travel : c.pt < t2 ? c.uStop : Math.min(1, c.uStop + (c.pt - t2) / travel);
+ c.s = c.pitLap - pl.eIn + span * c.u;
+ if (c.pt >= t3) {
+ c.mode = 0; c.pitted = true; c.u = -1; c.s = c.pitLap + pl.eOut;
+ if (record) ev.push({ t, txt: `${nm[c.id]} выезжает на свежих Medium` + (pl.tau >= 4 ? ' — прямо в плотный трафик' : pl.tau >= 2 ? ', впереди круговые' : ' на чистую трассу') });
+ }
+ }
+ }
+ }
+ return { diff: cars[0].s - cars[1].s, frames, ev, steps };
+}
+function makePlan() {
+ let i, j, drawn = false;
+ if (S.scn === 'nash') { i = Math.random() < SOL.p ? 0 : 1; j = Math.random() < SOL.q ? 0 : 1; drawn = true; }
+ else { i = SCN[S.scn].i; j = SCN[S.scn].j; }
+ const prob = PM.M[i][j];
+ const win = Math.random() * 100 < prob;
+ const base = { k: S.k, tau: S.tau, eIn: TR.eIn, eOut: TR.eOut, pitA: i === 0 ? 1 : 2, pitB: j === 0 ? 1 : 2 };
+ const target = win ? AN.TARGET : -AN.TARGET;
+ let lo = -0.25, hi = 0.25;
+ for (let it = 0; it < 34; it++) { const mid = (lo + hi) / 2; if (simulate(base, mid, false).diff < target) lo = mid; else hi = mid; }
+ const rec = simulate(base, (lo + hi) / 2, true);
+ const key = CELL2SCN[i][j];
+ const gap0 = ((AN.S0B - AN.S0A) * AN.REAL);
+ const ev = [{ t: 0, txt: `Отрезок перед окном пит-стопов: Б лидирует, А в ${fmt(gap0, 1)} с позади. Обе машины на изношенных Soft.` }, ...rec.ev,
+ { t: AN.T_END, txt: 'ИТОГ: ' + STORY[key][win ? 'w' : 'l'], end: true }];
+ return { ...base, i, j, prob, win, drawn, key, frames: rec.frames, steps: rec.steps, ev };
+}
+function newPlan(autoplay) {
+ ANIM.plan = makePlan(); ANIM.t = 0; ANIM.logN = -1;
+ $('#result').className = 'result';
+ renderScnInfo();
+ drawFrame();
+ if (autoplay) play(); else { ANIM.playing = false; updatePlayBtn(); }
+}
+function play() {
+ if (ANIM.t >= AN.T_END) { newPlan(true); return; }
+ ANIM.playing = true; ANIM.last = 0; updatePlayBtn();
+ if (!ANIM.raf) ANIM.raf = requestAnimationFrame(loop);
+}
+function pause() { ANIM.playing = false; updatePlayBtn(); }
+function loop(ts) {
+ if (!ANIM.playing) { ANIM.raf = 0; return; }
+ const dt = ANIM.last ? Math.min(0.1, (ts - ANIM.last) / 1000) : 0;
+ ANIM.last = ts;
+ ANIM.t = Math.min(AN.T_END, ANIM.t + dt * ANIM.speed);
+ drawFrame();
+ if (ANIM.t >= AN.T_END) { ANIM.playing = false; ANIM.raf = 0; updatePlayBtn(); return; }
+ ANIM.raf = requestAnimationFrame(loop);
+}
+function updatePlayBtn() {
+ const b = $('#playBtn');
+ const done = ANIM.t >= AN.T_END;
+ b.innerHTML = ANIM.playing
+ ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Пауза'
+ : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>' + (done ? 'Ещё заезд' : ANIM.t > 0 ? 'Дальше' : 'Старт');
+}
+function drawFrame() {
+ const P = ANIM.plan; if (!P) return;
+ const idx = Math.min(P.steps, Math.round(ANIM.t / AN.DT));
+ const sA = P.frames[idx * 4], uA = P.frames[idx * 4 + 1], sB = P.frames[idx * 4 + 2], uB = P.frames[idx * 4 + 3];
+ const pa = uA >= 0 ? pitAt(uA) : trackAt(sA, 2.2), pb = uB >= 0 ? pitAt(uB) : trackAt(sB, -2.2);
+ $('#carA').setAttribute('transform', `translate(${pa[0].toFixed(2)},${pa[1].toFixed(2)})`);
+ $('#carB').setAttribute('transform', `translate(${pb[0].toFixed(2)},${pb[1].toFixed(2)})`);
+ // круговые (визуализация фактора трафика)
+ const bm = $('#bmLayer'), n = S.tau;
+ if (bm.childElementCount !== n) bm.innerHTML = Array.from({ length: n }, () => '<circle r="3" fill="#9aa3ae" stroke="#06080b" stroke-width=".8" opacity=".85"/>').join('');
+ for (let i = 0; i < n; i++) {
+ const f = 0.31 + i / Math.max(n, 1) + ANIM.t / AN.LAP * 0.9, p = trackAt(f, -3.5);
+ bm.children[i].setAttribute('cx', p[0].toFixed(1)); bm.children[i].setAttribute('cy', p[1].toFixed(1));
+ }
+ // HUD
+ const tyreTxt = (s, u, lap) => u >= 0
+ ? (Math.abs(u - AN.U_A) < 1e-4 || Math.abs(u - AN.U_B) < 1e-4 ? '<span style="color:var(--warn)">■ стоп · смена шин</span>' : '<span style="color:var(--warn)">пит-лейн 80 км/ч</span>')
+ : s > lap ? '<span class="tyre" style="color:var(--med)"></span>Medium · новые' : '<span class="tyre" style="color:var(--soft)"></span>Soft · изношены';
+ $('#hudA').innerHTML = tyreTxt(sA, uA, P.pitA);
+ $('#hudB').innerHTML = tyreTxt(sB, uB, P.pitB);
+ const g = (sB - sA) * AN.REAL;
+ $('#hudGap').innerHTML = g >= 0 ? `<span class="pb">Б</span> впереди на ${fmt(g, 1)} с` : `<span class="pa">А</span> впереди на ${fmt(-g, 1)} с`;
+ const lap = clamp(Math.floor(Math.max(sA, sB)) + 1, 1, 3);
+ $('#hudLap').textContent = `${lap} / 3 · ${fmt(ANIM.t / AN.T_END * 100, 0)} %`;
+ // журнал
+ const shown = P.ev.filter(e => e.t <= ANIM.t + 1e-9);
+ if (shown.length !== ANIM.logN) {
+ ANIM.logN = shown.length;
+ $('#log').innerHTML = shown.slice(-5).reverse().map(e => `<li><span class="t">${fmt(e.t * AN.REAL / AN.LAP / 60, 1)} мин</span>${e.txt}</li>`).join('');
+ if (ANIM.t >= AN.T_END) {
+ const r = $('#result');
+ r.className = 'result show ' + (P.win ? 'win' : 'lose');
+ r.innerHTML = (P.win ? 'Команда А вышла вперёд' : 'Команда Б удержала позицию') + `<small>${STORY[P.key][P.win ? 'w' : 'l']} Вероятность такого исхода в ячейке: ${P.win ? P.prob : 100 - P.prob} %.</small>`;
+ }
+ }
+}
+
+/* =========================================================
+ РЕНДЕР: ВЕРХНЯЯ ПАНЕЛЬ
+ ========================================================= */
+function renderPresets() {
+ $('#presets').innerHTML = Object.entries(PRESETS).map(([id, p]) => {
+ const on = S.preset === id;
+ const edited = on && (Math.abs(S.k - p.k) > 1e-9 || S.tau !== p.tau);
+ return `<button class="pchipT${on ? ' on' : ''}${edited ? ' edited' : ''}" data-id="${id}"><span class="mod">изм.</span><b>${p.name}</b><small>k ${fmt(p.k, 1)} · τ ${p.tau}</small></button>`;
+ }).join('');
+}
+function fmtN(n) { return Math.abs(n - Math.round(n)) < 1e-9 ? String(Math.round(n)) : fmt(n, 1); }
+function renderKpis() {
+ const s = SOL;
+ const items = [['n×', fmtN(TYR.nx)], ['α', s.alpha + '%'], ['β', s.beta + '%'], ['V', fmt(s.V, 1)], ['p*', fmt(s.p * 100, 1)], ['q*', fmt(s.q * 100, 1)]];
+ $('#kpis').innerHTML = items.map(([k, v], i) => `<div class="kpi"><span>${k}</span><b style="color:${i === 3 ? 'var(--red)' : i === 4 ? 'var(--a)' : i === 5 ? 'var(--b)' : 'var(--txt)'}">${v}</b></div>`).join('');
+}
+
+/* =========================================================
+ РЕНДЕР: ПАРАМЕТРЫ
+ ========================================================= */
+function abrName(k) { return k < 0.75 ? 'низкая' : k < 1.25 ? 'средняя' : k < 1.75 ? 'высокая' : 'экстремальная'; }
+function trafName(t) { return ['пустая трасса', 'редкие круговые', 'лёгкий', 'средний', 'заметный', 'плотный', 'очень плотный'][t]; }
+function renderParams() {
+ $('#kVal').textContent = fmt(S.k, 1);
+ $('#kHint').textContent = 'абразивность: ' + abrName(S.k);
+ $('#tVal').textContent = S.tau;
+ $('#tHint').textContent = trafName(S.tau);
+ $('#kSeg').innerHTML = K_CHIPS.map(v => `<button data-v="${v}" class="${Math.abs(v - S.k) < 1e-9 ? 'on' : ''}">${fmt(v, 1)}</button>`).join('');
+ $('#tSeg').innerHTML = Array.from({ length: 7 }, (_, i) => `<button data-v="${i}" class="${i === S.tau ? 'on' : ''}">${i}${i === 0 ? '<small>пусто</small>' : i === 3 ? '<small>средне</small>' : i === 6 ? '<small>плотно</small>' : '<small>&nbsp;</small>'}</button>`).join('');
+ $('#kMinus').disabled = S.k <= 0.4 + 1e-9; $('#kPlus').disabled = S.k >= 2.5 - 1e-9;
+ $('#tMinus').disabled = S.tau <= 0; $('#tPlus').disabled = S.tau >= 6;
+}
+
+/* =========================================================
+ РЕНДЕР: ШИНЫ
+ ========================================================= */
+function niceStep(range) { return range > 6 ? 2 : range > 3 ? 1 : range > 1.6 ? 0.5 : 0.25; }
+function renderTyres() {
+ const W = 360, H = 252, L = 46, R = 14, T = 24, B = 40, w = W - L - R, h = H - T - B;
+ const { ds, dm, nx } = TYR;
+ const N = clamp(Math.ceil(nx * 2 / 5) * 5, 20, 60);
+ const Ts = n => TY.s0 + ds * n, Tm = n => TY.m0 + dm * n;
+ let y0 = TY.s0 - 0.25, y1 = Math.max(Ts(N), Tm(N)) + 0.25;
+ const st = niceStep(y1 - y0);
+ y0 = Math.floor(y0 / st) * st; y1 = Math.ceil(y1 / st) * st;
+ const X = n => L + n / N * w, Y = v => T + (1 - (v - y0) / (y1 - y0)) * h;
+ let g = '';
+ // зоны
+ g += `<rect x="${X(0)}" y="${T}" width="${X(nx) - X(0)}" height="${h}" fill="rgba(255,59,71,.07)"/>`;
+ g += `<rect x="${X(nx)}" y="${T}" width="${X(N) - X(nx)}" height="${h}" fill="rgba(255,210,63,.06)"/>`;
+ g += `<text x="${(X(0) + X(nx)) / 2}" y="${T + h - 8}" fill="#ff6b74" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" opacity=".9">Soft быстрее</text>`;
+ if (X(N) - X(nx) > 60) g += `<text x="${(X(nx) + X(N)) / 2}" y="${T + 12}" fill="#ffd23f" font-size="9" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" opacity=".9">Medium быстрее</text>`;
+ // сетка
+ for (let v = y0; v <= y1 + 1e-9; v += st) {
+ g += `<line x1="${L}" x2="${L + w}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1b2330"/>`;
+ g += `<text x="${L - 6}" y="${Y(v) + 3}" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${fmt(v, st < 0.5 ? 2 : 1)}</text>`;
+ }
+ const xs = N > 40 ? 10 : 5;
+ for (let n = 0; n <= N; n += xs) {
+ g += `<line x1="${X(n)}" x2="${X(n)}" y1="${T}" y2="${T + h}" stroke="#141b25"/>`;
+ g += `<text x="${X(n)}" y="${T + h + 13}" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${n}</text>`;
+ }
+ g += `<line x1="${L}" x2="${L}" y1="${T}" y2="${T + h}" stroke="#3b475b"/><line x1="${L}" x2="${L + w}" y1="${T + h}" y2="${T + h}" stroke="#3b475b"/>`;
+ g += `<text x="${L + w}" y="${H - 6}" fill="#8d9aab" font-size="9.5" text-anchor="end" font-family="system-ui,sans-serif">возраст шин n, кругов →</text>`;
+ g += `<text x="4" y="13" fill="#eef3f8" font-size="9.5" font-weight="700" font-family="system-ui,sans-serif">↑ медленнее</text>`;
+ g += `<text x="4" y="${H - 6}" fill="#eef3f8" font-size="9.5" font-weight="700" font-family="system-ui,sans-serif">↓ быстрее</text>`;
+ g += `<text x="${L + w}" y="${T - 7}" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">T(n), с</text>`;
+ // линии
+ g += `<line x1="${X(0)}" y1="${Y(Tm(0))}" x2="${X(N)}" y2="${Y(Tm(N))}" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/>`;
+ g += `<line x1="${X(0)}" y1="${Y(Ts(0))}" x2="${X(N)}" y2="${Y(Ts(N))}" stroke="#ff3b47" stroke-width="3" stroke-linecap="round"/>`;
+ const lbS = Y(Ts(N)), lbM = Y(Tm(N));
+ const sep = Math.abs(lbS - lbM) < 12 ? 6 : 0;
+ g += `<text x="${X(N) - 2}" y="${lbS - 6 - sep}" fill="#ff6b74" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace,Menlo,monospace">Soft</text>`;
+ g += `<text x="${X(N) - 2}" y="${lbM + 14 + sep}" fill="#ffd23f" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace,Menlo,monospace">Medium</text>`;
+ // кросс-поинт
+ const cxp = X(nx), cyp = Y(Ts(nx));
+ g += `<line x1="${cxp}" x2="${cxp}" y1="${cyp}" y2="${T + h}" stroke="#eef3f8" stroke-dasharray="3 3" opacity=".7"/>`;
+ g += `<circle cx="${cxp}" cy="${cyp}" r="9" fill="#ff2b3a" opacity=".25"/><circle cx="${cxp}" cy="${cyp}" r="4.6" fill="#fff" stroke="#ff2b3a" stroke-width="2"/>`;
+ const lx = clamp(cxp, L + 40, L + w - 40), ly = cyp - 30 < T + 2 ? cyp + 14 : cyp - 30;
+ g += `<rect x="${lx - 38}" y="${ly}" width="76" height="18" rx="5" fill="#ff2b3a"/>`;
+ g += `<text x="${lx}" y="${ly + 12.5}" fill="#fff" font-size="10" font-weight="800" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">n× = ${fmtN(nx)}</text>`;
+ $('#tyreSvg').innerHTML = g;
+ $('#tyreBoxes').innerHTML = `
+ <div class="rbox"><span>T′<sub>Soft</sub>(n)</span><b style="color:var(--soft)">${fmt(ds, 3)}</b><small>с/круг</small></div>
+ <div class="rbox"><span>T′<sub>Medium</sub>(n)</span><b style="color:var(--med)">${fmt(dm, 3)}</b><small>с/круг</small></div>
+ <div class="rbox"><span>Кросс-поинт</span><b>${fmtN(nx)}</b><small>${Number.isInteger(Math.round(nx * 1e6) / 1e6) ? Math.round(nx) + '-й круг' : '≈ ' + Math.ceil(nx) + '-й круг'}</small></div>`;
+ $('#tyreFormula').innerHTML = `<span class="lb">Функциональная модель</span>
+ T<sub>S</sub>(n) = 89,4 + ${fmt(ds, 3)}·n &nbsp;&nbsp; T<sub>M</sub>(n) = 90,0 + ${fmt(dm, 3)}·n<br>
+ T<sub>S</sub>(n) = T<sub>M</sub>(n) ⇒ n× = (90,0 − 89,4) / (${fmt(ds, 3)} − ${fmt(dm, 3)}) = 0,6 / ${fmt(ds - dm, 3)} = <span class="hl">${fmtN(nx)}</span>`;
+ const v = nx <= 9 ? '<b>Ранний кросс-поинт</b> → Medium быстро становится выгоднее: шины «умирают», выгоднее <b>андеркат</b>.'
+ : nx >= 16 ? '<b>Поздний кросс-поинт</b> → износ пологий, свежая резина даёт мало: выгоднее <b>оверкат</b> и длинный отрезок.'
+ : '<b>Сбалансированный кросс-поинт</b> → ни андеркат, ни оверкат не гарантирован: решение за смешанной стратегией.';
+ $('#tyreVerdict').innerHTML = v + ` До кросс-поинта при равном пробеге быстрее Soft, после — Medium.`;
+}
+
+/* =========================================================
+ РЕНДЕР: МАТРИЦА
+ ========================================================= */
+const ROWN = ['Ранний пит', 'Поздний пит'], ROWS = ['Undercut', 'Overcut'];
+function renderMatrix() {
+ const s = SOL, M = PM.M, sel = S.scn !== 'nash' ? [SCN[S.scn].i, SCN[S.scn].j] : null;
+ const cell = (i, j) => {
+ const isS = s.saddle && s.cell[0] === i && s.cell[1] === j;
+ const isSel = sel && sel[0] === i && sel[1] === j;
+ const cl = PM.clip[i][j] ? `<span class="clip">${PM.clip[i][j] > 0 ? '≤95' : '≥5'}</span>` : '';
+ return `<td class="cell"><button data-i="${i}" data-j="${j}" class="${isS ? 'saddle' : ''} ${isSel ? 'sel' : ''}" aria-label="Ячейка a${i + 1}${j + 1}">${cl}<b style="color:${M[i][j] >= 50 ? 'var(--a)' : 'var(--txt)'}">${M[i][j]}%</b><small>Б: ${100 - M[i][j]}%</small></button></td>`;
+ };
+ const mm = (v, hit, badge) => `<td class="mm${hit ? ' hit' : ''}">${hit ? `<span class="badge">${badge}</span>` : ''}${v}%</td>`;
+ $('#mtx').innerHTML = `
+ <colgroup><col style="width:27%"><col><col><col style="width:19%"></colgroup>
+ <tr><th></th><th class="ch">Б: ранний<small>пит</small></th><th class="ch">Б: поздний<small>пит</small></th><th>min<br>строки</th></tr>
+ <tr><th class="rh">А: ${ROWN[0]}<small>${ROWS[0]}</small></th>${cell(0, 0)}${cell(0, 1)}${mm(s.rowMin[0], s.aRow === 0, 'α')}</tr>
+ <tr><th class="rh">А: ${ROWN[1]}<small>${ROWS[1]}</small></th>${cell(1, 0)}${cell(1, 1)}${mm(s.rowMin[1], s.aRow === 1, 'α')}</tr>
+ <tr class="mrow"><th>max<br>столбца</th>${mm(s.colMax[0], s.bCol === 0, 'β')}${mm(s.colMax[1], s.bCol === 1, 'β')}<td></td></tr>`;
+ const mini = `<div class="mono">α = max(min строк) = max(${s.rowMin[0]}%, ${s.rowMin[1]}%) = ${s.alpha}% &nbsp;·&nbsp; β = min(max столбцов) = min(${s.colMax[0]}%, ${s.colMax[1]}%) = ${s.beta}%</div>`;
+ if (!s.saddle) {
+ $('#verdict').innerHTML = `<div class="verdict cyc"><svg viewBox="0 0 24 24" fill="none" stroke="#ffb23f" stroke-width="2.2" stroke-linecap="round"><g class="spin"><path d="M20 12a8 8 0 0 1-13.7 5.6"/><path d="M4 12a8 8 0 0 1 13.7-5.6"/><path d="M17.7 2.5v4h-4"/><path d="M6.3 21.5v-4h4"/></g></svg><div><b>α = ${s.alpha}% ≠ β = ${s.beta}% — седловой точки нет</b>Лучшие ответы ходят по кругу: любая чистая стратегия предсказуема и наказывается. Нужны смешанные стратегии.${mini}</div></div>`;
+ } else {
+ const [ci, cj] = s.cell;
+ const dom = [];
+ if (s.domA !== null) { const w = s.domA, l = 1 - w; dom.push(`у А «${ROWN[w]}» доминирует «${ROWN[l]}» (${M[w][0]} ≥ ${M[l][0]} и ${M[w][1]} ≥ ${M[l][1]})`); }
+ if (s.domB !== null) { const w = s.domB, l = 1 - w; dom.push(`у Б «${ROWN[w]}» доминирует «${ROWN[l]}» (${M[0][w]} ≤ ${M[0][l]} и ${M[1][w]} ≤ ${M[1][l]})`); }
+ $('#verdict').innerHTML = `<div class="verdict sad"><svg viewBox="0 0 24 24" fill="none" stroke="#3ee07f" stroke-width="2.2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="#3ee07f"/></svg><div><b>α = β = ${s.alpha}% — седловая точка (А: ${ROWN[ci]}, Б: ${ROWN[cj]})</b>Оптимальна чистая стратегия: отклоняться невыгодно ни одной команде.${dom.length ? ' Доминирование: ' + dom.join('; ') + '.' : ''}${mini}</div></div>`;
+ }
+ renderBR();
+ renderModelInfo();
+}
+function renderBR() {
+ const s = SOL, M = PM.M;
+ const CX = [118, 262], CY = [64, 164], NW = 96, NH = 56;
+ let g = '<defs>' +
+ '<marker id="mA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1de9c9"/></marker>' +
+ '<marker id="mB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b48cff"/></marker></defs>';
+ g += `<text x="${CX[0]}" y="20" fill="#b48cff" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">Б: ранний</text>`;
+ g += `<text x="${CX[1]}" y="20" fill="#b48cff" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">Б: поздний</text>`;
+ g += `<text transform="translate(26 ${CY[0]}) rotate(-90)" fill="#1de9c9" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">А: ранний</text>`;
+ g += `<text transform="translate(26 ${CY[1]}) rotate(-90)" fill="#1de9c9" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">А: поздний</text>`;
+ const cyc = !s.saddle, cls = cyc ? 'flow' : '';
+ // горизонтальные стрелки — ход Б в каждой строке (к меньшему)
+ for (let i = 0; i < 2; i++) {
+ const y = CY[i] + (i === 0 ? -8 : 8);
+ if (M[i][0] === M[i][1]) { g += `<line x1="${CX[0] + NW / 2 + 6}" x2="${CX[1] - NW / 2 - 6}" y1="${y}" y2="${y}" stroke="#b48cff" stroke-width="2" stroke-dasharray="2 4" opacity=".6"/><text x="${(CX[0] + CX[1]) / 2}" y="${y - 5}" fill="#b48cff" font-size="10" text-anchor="middle">=</text>`; continue; }
+ const to = M[i][0] < M[i][1] ? 0 : 1, from = 1 - to;
+ const x1 = CX[from] + (from === 0 ? NW / 2 + 6 : -NW / 2 - 6), x2 = CX[to] + (to === 0 ? NW / 2 + 6 : -NW / 2 - 6);
+ g += `<line class="${cls}" x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="#b48cff" stroke-width="2.6" marker-end="url(#mB)"/>`;
+ }
+ // вертикальные — ход А в каждом столбце (к большему)
+ for (let j = 0; j < 2; j++) {
+ const x = CX[j] + (j === 0 ? -10 : 10);
+ if (M[0][j] === M[1][j]) { g += `<line x1="${x}" x2="${x}" y1="${CY[0] + NH / 2 + 6}" y2="${CY[1] - NH / 2 - 6}" stroke="#1de9c9" stroke-width="2" stroke-dasharray="2 4" opacity=".6"/>`; continue; }
+ const to = M[0][j] > M[1][j] ? 0 : 1, from = 1 - to;
+ const y1 = CY[from] + (from === 0 ? NH / 2 + 6 : -NH / 2 - 6), y2 = CY[to] + (to === 0 ? NH / 2 + 6 : -NH / 2 - 6);
+ g += `<line class="${cls}" x1="${x}" x2="${x}" y1="${y1}" y2="${y2}" stroke="#1de9c9" stroke-width="2.6" marker-end="url(#mA)"/>`;
+ }
+ for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+ const isS = s.saddle && s.cell[0] === i && s.cell[1] === j;
+ g += `<rect x="${CX[j] - NW / 2}" y="${CY[i] - NH / 2}" width="${NW}" height="${NH}" rx="11" fill="${isS ? 'rgba(62,224,127,.16)' : '#121821'}" stroke="${isS ? '#3ee07f' : '#29344a'}" stroke-width="${isS ? 2 : 1}"/>`;
+ g += `<text x="${CX[j]}" y="${CY[i] + 4}" fill="#eef3f8" font-size="21" font-weight="900" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${M[i][j]}%</text>`;
+ g += `<text x="${CX[j]}" y="${CY[i] + 19}" fill="#5c6878" font-size="8.5" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">a${['₁', '₂'][i]}${['₁', '₂'][j]}${isS ? ' · седло' : ''}</text>`;
+ }
+ const mx = (CX[0] + CX[1]) / 2, my = (CY[0] + CY[1]) / 2;
+ if (cyc) {
+ g += `<g transform="translate(${mx} ${my})"><circle r="17" fill="#0c1016" stroke="#ffb23f" stroke-width="1.5"/><g class="spin"><path d="M-9 -3 A9.5 9.5 0 0 1 8 -5" fill="none" stroke="#ffb23f" stroke-width="2.2" stroke-linecap="round"/><path d="M9 3 A9.5 9.5 0 0 1 -8 5" fill="none" stroke="#ffb23f" stroke-width="2.2" stroke-linecap="round"/><path d="M8 -5 l1 -5 M8 -5 l-4.5 -1.5" stroke="#ffb23f" stroke-width="2" stroke-linecap="round"/><path d="M-8 5 l-1 5 M-8 5 l4.5 1.5" stroke="#ffb23f" stroke-width="2" stroke-linecap="round"/></g></g>`;
+ g += `<text x="${mx}" y="214" fill="#ffb23f" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">Цикл: седловой точки нет</text>`;
+ } else {
+ g += `<text x="${mx}" y="214" fill="#3ee07f" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui,sans-serif">Стрелки сходятся в седловую точку</text>`;
+ }
+ $('#brSvg').innerHTML = g;
+}
+function renderModelInfo() {
+ const kx = fmt(S.k - 1, 1), t = S.tau - 3;
+ const names = ['a₁₁', 'a₁₂', 'a₂₁', 'a₂₂'];
+ let rows = '';
+ for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+ rows += `<tr><td>${names[i * 2 + j]}</td><td>${A0[i][j]}</td><td>${sgn(CK[i][j])}</td><td>${sgn(CT[i][j])}</td><td>${fmt(PM.R[i][j], 1)}</td><td style="color:${PM.clip[i][j] ? 'var(--warn)' : 'var(--txt)'}">${PM.M[i][j]}</td></tr>`;
+ }
+ $('#modelInfo').innerHTML = `
+ <p style="margin:0 0 6px">Каждая ячейка — линейная функция параметров с отсечением в коридор 5–95 %:</p>
+ <div class="fl" style="white-space:normal">a<sub>ij</sub>(k, τ) = a⁰<sub>ij</sub> + c<sub>ij</sub>·(k − 1) + d<sub>ij</sub>·(τ − 3)<br>сейчас: k − 1 = ${kx}, τ − 3 = ${sgn(t)}</div>
+ <table class="ctab"><tr><th>ячейка</th><th>a⁰</th><th>c (k)</th><th>d (τ)</th><th>расчёт</th><th>итог, %</th></tr>${rows}</table>
+ <p style="margin:8px 0 0">Смысл знаков: абразивность усиливает андеркат против позднего лидера (c₁₂ &gt; 0) и губит оверкат на изношенной резине (c₂₁ &lt; 0). Трафик наказывает того, кто заехал рано: А при андеркате (d₁₂ &lt; 0) и Б, если тот заехал первым (d₂₁ &gt; 0). При k = 1, τ = 3 получается ровно базовая матрица доклада [20, 70; 55, 30].</p>`;
+}
+
+/* =========================================================
+ РЕНДЕР: НЭШ
+ ========================================================= */
+function renderNash() {
+ const s = SOL, { a, b, c, d, D } = s;
+ $('#nashBoxes').innerHTML = `
+ <div class="rbox"><span>p* (А, рано)</span><b class="pa">${pct(s.p)}</b><small>поздно ${pct(1 - s.p)}</small></div>
+ <div class="rbox"><span>q* (Б, рано)</span><b class="pb">${pct(s.q)}</b><small>поздно ${pct(1 - s.q)}</small></div>
+ <div class="rbox" style="border-color:rgba(255,43,58,.5)"><span>Цена игры V</span><b style="color:var(--red)">${fmt(s.V, 1)}%</b><small>у Б: ${fmt(100 - s.V, 1)}%</small></div>`;
+ let h = '';
+ if (!s.saddle) {
+ const pn = d - c, qn = d - b, vn = a * d - b * c;
+ h += `<div class="fl"><span class="lb">Принцип безразличия: E₁(p) = E₂(p)</span>${a}p + ${c}(1 − p) = ${b}p + ${d}(1 − p)</div>`;
+ h += `<div class="fl big"><span class="lb">Оптимальная вероятность раннего пита для А</span>p* = (a₂₂ − a₂₁) / (a₁₁ − a₁₂ − a₂₁ + a₂₂)<br>&nbsp;&nbsp; = (${d} − ${c}) / (${a} − ${b} − ${c} + ${d}) = ${sgn(pn)} / ${sgn(D)} = <span class="res pa">${frac(pn, D)}</span> ≈ <span class="res pa">${pct(s.p)}</span><br>1 − p* = ${frac(a - b, D)} ≈ ${pct(1 - s.p)} <span style="color:var(--mute)">(поздний пит)</span></div>`;
+ h += `<div class="fl"><span class="lb">Оптимальная вероятность раннего пита для Б</span>q* = (a₂₂ − a₁₂) / D = (${d} − ${b}) / ${sgn(D)} = <span class="res pb">${frac(qn, D)}</span> ≈ <span class="res pb">${pct(s.q)}</span><br>1 − q* = ${frac(a - c, D)} ≈ ${pct(1 - s.q)}</div>`;
+ h += `<div class="fl big"><span class="lb">Цена игры</span>V = a₁₁·p* + a₂₁·(1 − p*) = ${a}·(${frac(pn, D)}) + ${c}·(${frac(a - b, D)})<br>&nbsp;&nbsp; = <span class="res hl">${frac(vn, D)}</span> ≈ <span class="res hl">${fmt(s.V, 1)} %</span></div>`;
+ h += `<div class="fl"><span class="lb">Проверка минимакса</span>α = ${s.alpha} % ≤ V = ${fmt(s.V, 1)} % ≤ β = ${s.beta} % ✓</div>`;
+ } else {
+ const [ci, cj] = s.cell;
+ h += `<div class="fl big wrap"><span class="lb">Седловая точка: чистые стратегии</span>α = β = <span class="res hl">${s.alpha} %</span> ⇒ V = ${s.alpha} %<br>А: «${ROWN[ci]}» с вероятностью 100 % → p* = <span class="res pa">${ci === 0 ? '1' : '0'}</span><br>Б: «${ROWN[cj]}» с вероятностью 100 % → q* = <span class="res pb">${cj === 0 ? '1' : '0'}</span></div>`;
+ const formal = D !== 0 ? `формальная подстановка дала бы p = ${frac(d - c, D)} ≈ ${pct((d - c) / D)}, но это точка пересечения прямых, а не максимум нижней огибающей` : `знаменатель D = a₁₁ − a₁₂ − a₂₁ + a₂₂ = 0 — прямые E₁ и E₂ параллельны, деление на ноль не выполняется`;
+ h += `<div class="fl wrap"><span class="lb">Почему формула безразличия не нужна</span>При седловой точке смешивание не даёт А больше α: ${formal}. Гарантированный выигрыш максимален в чистой стратегии.</div>`;
+ }
+ $('#formulas').innerHTML = h;
+ renderNashChart();
+}
+function renderNashChart() {
+ const s = SOL, W = 360, H = 256, L = 40, R = 16, T = 18, B = 40, w = W - L - R, h = H - T - B;
+ const X = p => L + p * w, Y = v => T + (1 - v / 100) * h;
+ let g = '<defs><linearGradient id="envG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2b3a" stop-opacity=".28"/><stop offset="1" stop-color="#ff2b3a" stop-opacity="0"/></linearGradient></defs>';
+ for (let v = 0; v <= 100; v += 20) {
+ g += `<line x1="${L}" x2="${L + w}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1b2330"/>`;
+ g += `<text x="${L - 6}" y="${Y(v) + 3}" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${v}</text>`;
+ }
+ for (let p = 0; p <= 1.0001; p += 0.2) {
+ g += `<line x1="${X(p)}" x2="${X(p)}" y1="${T}" y2="${T + h}" stroke="#141b25"/>`;
+ g += `<text x="${X(p)}" y="${T + h + 13}" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${Math.round(p * 100)}%</text>`;
+ }
+ g += `<line x1="${L}" x2="${L}" y1="${T}" y2="${T + h}" stroke="#3b475b"/><line x1="${L}" x2="${L + w}" y1="${T + h}" y2="${T + h}" stroke="#3b475b"/>`;
+ g += `<text x="${L + w}" y="${H - 6}" fill="#8d9aab" font-size="9.5" text-anchor="end" font-family="system-ui,sans-serif">p — вероятность раннего пита А →</text>`;
+ g += `<text x="4" y="11" fill="#8d9aab" font-size="9" font-family="ui-monospace,Menlo,monospace">E(p), % побед А</text>`;
+ // нижняя огибающая
+ const pts = [0, 1];
+ if (s.D !== 0) { const pi = (s.d - s.c) / s.D; if (pi > 0 && pi < 1) pts.splice(1, 0, pi); }
+ const env = pts.map(p => [X(p), Y(Math.min(E1(s, p), E2(s, p)))]);
+ g += `<path d="M${X(0)},${Y(0)} L${env.map(q => q.join(',')).join(' L')} L${X(1)},${Y(0)}Z" fill="url(#envG)"/>`;
+ g += `<line x1="${X(0)}" y1="${Y(E1(s, 0))}" x2="${X(1)}" y2="${Y(E1(s, 1))}" stroke="#ff9f43" stroke-width="2.6"/>`;
+ g += `<line x1="${X(0)}" y1="${Y(E2(s, 0))}" x2="${X(1)}" y2="${Y(E2(s, 1))}" stroke="#59b8ff" stroke-width="2.6"/>`;
+ g += `<path d="M${env.map(q => q.join(',')).join(' L')}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="4 3" opacity=".8"/>`;
+ const lab = (txt, col, v0) => `<text x="${X(0) + 5}" y="${Y(v0) + (v0 > 90 ? 12 : -5)}" fill="${col}" class="chartlbl" font-size="9.5" font-weight="800" font-family="ui-monospace,Menlo,monospace">${txt}</text>`;
+ const e10 = E1(s, 0), e20 = E2(s, 0), close = Math.abs(e10 - e20) < 7;
+ g += lab('E₁ · Б рано', '#ff9f43', e10 + (close && e10 >= e20 ? 4 : 0));
+ g += lab('E₂ · Б поздно', '#59b8ff', e20 - (close && e10 >= e20 ? 4 : close ? -4 : 0));
+ // p_manual
+ if (S.mc.mode === 'manual') {
+ const pm = S.mc.pMan / 100, gv = Math.min(E1(s, pm), E2(s, pm));
+ g += `<line x1="${X(pm)}" x2="${X(pm)}" y1="${T}" y2="${T + h}" stroke="#1de9c9" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+ g += `<circle cx="${X(pm)}" cy="${Y(gv)}" r="4" fill="#06080b" stroke="#1de9c9" stroke-width="2"/>`;
+ const tx = clamp(X(pm), L + 34, L + w - 34);
+ g += `<rect x="${tx - 34}" y="${T + 2}" width="68" height="16" rx="4" fill="#1de9c9"/><text x="${tx}" y="${T + 13}" fill="#032420" font-size="9" font-weight="800" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">p = ${S.mc.pMan}%</text>`;
+ }
+ // равновесие
+ const px = X(s.p), py = Y(s.V);
+ g += `<line x1="${px}" x2="${px}" y1="${py}" y2="${T + h}" stroke="#ff2b3a" stroke-dasharray="3 3"/>`;
+ g += `<line x1="${L}" x2="${px}" y1="${py}" y2="${py}" stroke="#ff2b3a" stroke-dasharray="3 3"/>`;
+ g += `<circle cx="${px}" cy="${py}" r="10" fill="#ff2b3a" opacity=".22"/><circle cx="${px}" cy="${py}" r="5" fill="#fff" stroke="#ff2b3a" stroke-width="2.2"/>`;
+ const bx = clamp(px, L + 52, L + w - 52), by = py > T + 40 ? py - 30 : py + 14;
+ g += `<rect x="${bx - 52}" y="${by}" width="104" height="18" rx="5" fill="#ff2b3a"/><text x="${bx}" y="${by + 12.5}" fill="#fff" font-size="9.5" font-weight="800" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">(${fmt(s.p * 100, 1)}%; ${fmt(s.V, 1)}%)</text>`;
+ $('#nashSvg').innerHTML = g;
+ $('#nashLegend').innerHTML = `
+ <span class="tag"><span class="dot" style="background:#ff9f43"></span>E₁(p) = ${s.a}p + ${s.c}(1−p)</span>
+ <span class="tag"><span class="dot" style="background:#59b8ff"></span>E₂(p) = ${s.b}p + ${s.d}(1−p)</span>
+ <span class="tag"><span class="dot" style="background:#fff"></span>min(E₁, E₂) — гарантия А</span>
+ <span class="tag"><span class="dot" style="background:#ff2b3a"></span>(p*, V)</span>`;
+ const pm = S.mc.pMan / 100, g1 = E1(s, pm), g2 = E2(s, pm), gm = Math.min(g1, g2);
+ $('#nashNote').innerHTML = S.mc.mode === 'manual'
+ ? `При <b>p<sub>manual</sub> = ${S.mc.pMan} %</b>: E₁ = ${fmt(g1, 1)} %, E₂ = ${fmt(g2, 1)} %. Знающий соперник выберет ${g1 <= g2 ? '«Ранний пит»' : '«Поздний пит»'} и оставит А только <b>${fmt(gm, 1)} %</b> ${gm < s.V - 0.05 ? `— это на ${fmt(s.V - gm, 1)} п.п. ниже V.` : '— это равно V: стратегия оптимальна.'}`
+ : `Максимум нижней огибающей min(E₁, E₂) — это и есть гарантированный выигрыш А: точка (p*, V). Выберите свою p<sub>manual</sub>, чтобы увидеть, сколько она гарантирует.`;
+}
+
+/* =========================================================
+ МОНТЕ-КАРЛО
+ ========================================================= */
+const ADAPT_W = 25;
+function mcKey() { return S.mc.mode + '|' + (S.mc.mode === 'manual' ? S.mc.pMan : '') + '|' + S.mc.opp; }
+function mcLabel() {
+ const a = S.mc.mode === 'opt' ? `А: p* = ${fmt(SOL.p * 100, 1)}%` : `А: p = ${S.mc.pMan}%`;
+ return a + ' · Б: ' + (S.mc.opp === 'opt' ? `q* = ${fmt(SOL.q * 100, 1)}%` : 'адаптивный');
+}
+function mcExpected(pA, opp) {
+ const s = SOL;
+ if (opp === 'opt') return pA * (s.q * s.a + (1 - s.q) * s.b) + (1 - pA) * (s.q * s.c + (1 - s.q) * s.d);
+ return Math.min(E1(s, pA), E2(s, pA));
+}
+function mcCurrent() {
+ const ser = S.mc.series, key = mcKey();
+ let cur = ser[ser.length - 1];
+ if (!cur || cur.key !== key) {
+ const used = ser.map(x => x.color);
+ const color = SERIES_COLORS.find(c => !used.includes(c)) || SERIES_COLORS[ser.length % 4];
+ cur = { key, label: mcLabel(), color, pts: [], wins: 0, n: 0, aE: 0, bE: 0, hist: [], pA: S.mc.mode === 'opt' ? SOL.p : S.mc.pMan / 100, opp: S.mc.opp };
+ ser.push(cur);
+ if (ser.length > 4) ser.shift();
+ }
+ return cur;
+}
+function oneRace(cur) {
+ const s = SOL, M = PM.M;
+ const aEarly = Math.random() < cur.pA;
+ let bEarly;
+ if (cur.opp === 'opt') bEarly = Math.random() < s.q;
+ else {
+ const n = cur.hist.length, ph = (cur.hist.reduce((x, y) => x + y, 0) + 1) / (n + 2); // оценка p по последним гонкам
+ const e1 = E1(s, ph), e2 = E2(s, ph);
+ bEarly = Math.abs(e1 - e2) < 1e-9 ? Math.random() < s.q : e1 < e2;
+ }
+ const win = Math.random() * 100 < M[aEarly ? 0 : 1][bEarly ? 0 : 1];
+ cur.n++; if (win) cur.wins++; if (aEarly) cur.aE++; if (bEarly) cur.bE++;
+ cur.hist.push(aEarly ? 1 : 0); if (cur.hist.length > ADAPT_W) cur.hist.shift();
+ cur.pts.push(cur.wins / cur.n * 100);
+}
+function mcRun(N) {
+ if (S.mc.running) return;
+ const cur = mcCurrent(), token = ++mcToken;
+ S.mc.running = 1;
+ let left = N; const chunk = Math.max(4, Math.ceil(N / 45));
+ const step = () => {
+ if (token !== mcToken) { S.mc.running = 0; return; }
+ const c = Math.min(chunk, left);
+ for (let i = 0; i < c; i++) oneRace(cur);
+ left -= c; renderMC();
+ if (left > 0) requestAnimationFrame(step); else { S.mc.running = 0; }
+ };
+ requestAnimationFrame(step);
+}
+let mcToken = 0;
+function mcReset(silent) {
+ mcToken++; S.mc.running = 0;
+ const had = S.mc.series.some(x => x.n > 0);
+ S.mc.series = [];
+ renderMC();
+ if (had && silent) toast('Матрица изменилась — статистика Монте-Карло сброшена');
+}
+function renderMC() {
+ const s = SOL, W = 360, H = 232, L = 36, R = 14, T = 14, B = 34, w = W - L - R, h = H - T - B;
+ const ser = S.mc.series.filter(x => x.n > 0);
+ const N = Math.max(100, ...ser.map(x => x.n));
+ const X = i => L + i / N * w, Y = v => T + (1 - v / 100) * h;
+ let g = '';
+ for (let v = 0; v <= 100; v += 25) {
+ g += `<line x1="${L}" x2="${L + w}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1b2330"/>`;
+ g += `<text x="${L - 5}" y="${Y(v) + 3}" fill="#8d9aab" font-size="9" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${v}</text>`;
+ }
+ const xt = N <= 100 ? 25 : N <= 500 ? 100 : N <= 2000 ? 500 : N <= 5000 ? 1000 : 2500;
+ for (let i = 0; i <= N; i += xt) g += `<text x="${X(i)}" y="${T + h + 13}" fill="#8d9aab" font-size="9" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${i}</text>`;
+ g += `<line x1="${L}" x2="${L}" y1="${T}" y2="${T + h}" stroke="#3b475b"/><line x1="${L}" x2="${L + w}" y1="${T + h}" y2="${T + h}" stroke="#3b475b"/>`;
+ g += `<text x="${L + w}" y="${H - 4}" fill="#8d9aab" font-size="9.5" text-anchor="end" font-family="system-ui,sans-serif">номер гонки →</text>`;
+ g += `<text x="4" y="10" fill="#8d9aab" font-size="9" font-family="ui-monospace,Menlo,monospace">% побед А</text>`;
+ g += `<line x1="${L}" x2="${L + w}" y1="${Y(s.V)}" y2="${Y(s.V)}" stroke="#ff2b3a" stroke-width="1.8" stroke-dasharray="6 4"/>`;
+ g += `<rect x="${L + w - 76}" y="${Y(s.V) - 19}" width="76" height="15" rx="4" fill="#ff2b3a"/><text x="${L + w - 38}" y="${Y(s.V) - 8.5}" fill="#fff" font-size="9" font-weight="800" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">V = ${fmt(s.V, 1)}%</text>`;
+ if (!ser.length) g += `<text class="empty" x="${L + w / 2}" y="${T + h / 2 + 22}" text-anchor="middle">Нажмите «+100 гонок» или «1 000 гонок»</text>`;
+ ser.forEach((x, si) => {
+ const last = si === ser.length - 1, n = x.pts.length, step = Math.max(1, Math.ceil(n / 320));
+ let d = '';
+ for (let i = 0; i < n; i += step) d += (d ? ' L' : 'M') + X(i + 1).toFixed(1) + ',' + Y(x.pts[i]).toFixed(1);
+ d += ' L' + X(n).toFixed(1) + ',' + Y(x.pts[n - 1]).toFixed(1);
+ g += `<path d="${d}" fill="none" stroke="${x.color}" stroke-width="${last ? 2.4 : 1.6}" opacity="${last ? 1 : 0.5}" stroke-linejoin="round"/>`;
+ if (last) g += `<circle cx="${X(n)}" cy="${Y(x.pts[n - 1])}" r="3.6" fill="${x.color}" stroke="#06080b" stroke-width="1.2"/>`;
+ });
+ $('#mcSvg').innerHTML = g;
+ $('#mcLegend').innerHTML = ser.map((x, i) => `<div style="opacity:${i === ser.length - 1 ? 1 : .65}"><i style="background:${x.color}"></i>${x.label}<b>${fmt(x.wins / x.n * 100, 1)}% · ${x.n}</b></div>`).join('');
+ const cur = ser[ser.length - 1];
+ const pA = S.mc.mode === 'opt' ? s.p : S.mc.pMan / 100, exp = mcExpected(pA, S.mc.opp);
+ const share = cur ? cur.wins / cur.n * 100 : NaN;
+ $('#mcStats').innerHTML = `
+ <div class="rbox"><span>Гонок</span><b>${cur ? cur.n.toLocaleString('ru-RU') : 0}</b><small>побед А: ${cur ? cur.wins.toLocaleString('ru-RU') : 0}</small></div>
+ <div class="rbox"><span>Доля побед А</span><b style="color:${cur ? cur.color : 'var(--txt)'}">${cur ? fmt(share, 1) + '%' : '—'}</b><small>${cur ? (share - s.V >= 0 ? '+' : MINUS) + fmt(Math.abs(share - s.V), 1) + ' к V' : 'ещё нет данных'}</small></div>
+ <div class="rbox"><span>Теория</span><b>${fmt(exp, 1)}%</b><small>для этой пары</small></div>`;
+ const isOptA = S.mc.mode === 'opt' || Math.abs(pA - s.p) < 1e-9;
+ let note;
+ if (S.mc.opp === 'opt') note = s.saddle
+ ? 'Соперник играет седловую чистую стратегию. Любое отклонение А от неё не может дать больше V.'
+ : 'Против оптимального q* любая p даёт А ровно V: Б делает А безразличной. Предсказуемость наказывает только тот, кто подстраивается, — переключитесь на «Адаптивный».';
+ else note = isOptA
+ ? `Адаптивный Б оценивает нашу частоту ранних питов по последним ${ADAPT_W} гонкам и даёт лучший ответ. Но при p* ему не за что зацепиться: доля побед всё равно сходится к V.`
+ : `Адаптивный Б раскусил шаблон p = ${S.mc.pMan} % и отвечает лучшим ответом: ожидаемая доля побед А падает до ${fmt(exp, 1)} % ${exp < s.V - 0.05 ? `(на ${fmt(s.V - exp, 1)} п.п. ниже V)` : '(совпадает с V)'}.`;
+ $('#mcNote').innerHTML = note + (cur ? ` Фактически А ехала рано в ${fmt(cur.aE / cur.n * 100, 1)} % гонок, Б — в ${fmt(cur.bE / cur.n * 100, 1)} %.` : '');
+ $('#runReset').disabled = !ser.length;
+}
+function renderMCControls() {
+ $$('#mcMode button').forEach(b => b.classList.toggle('on', b.dataset.v === S.mc.mode));
+ $$('#mcOpp button').forEach(b => b.classList.toggle('on', b.dataset.v === S.mc.opp));
+ $('#mcOptLbl').textContent = `p* = ${fmt(SOL.p * 100, 1)} %`;
+ $('#mcManLbl').textContent = `p = ${S.mc.pMan} %`;
+ $('#mcQLbl').textContent = `q* = ${fmt(SOL.q * 100, 1)} %`;
+ $('#pVal').textContent = S.mc.pMan + ' %';
+ $('#pManLbl').textContent = S.mc.pMan + ' %';
+ $('#pManLbl2').textContent = S.mc.mode === 'manual' ? S.mc.pMan + ' %' : 'выкл.';
+ $('#manualBox').classList.toggle('dim', S.mc.mode !== 'manual');
+ $$('[data-pchips]').forEach(box => {
+ box.innerHTML = P_CHIPS.map(v => `<button data-v="${v}" class="${S.mc.mode === 'manual' && S.mc.pMan === v ? 'on' : ''}">${v}%</button>`).join('');
+ });
+ $('#pMinus').disabled = S.mc.pMan <= 0; $('#pPlus').disabled = S.mc.pMan >= 100;
+}
+
+/* =========================================================
+ СЦЕНАРИИ
+ ========================================================= */
+function renderScn() {
+ $('#scnGrid').innerHTML = ['uc', 'cover', 'oc', 'late', 'nash'].map(k => {
+ const c = SCN[k], prob = k === 'nash' ? null : PM.M[c.i][c.j];
+ return `<button data-k="${k}" class="${S.scn === k ? 'on' : ''}${k === 'nash' ? ' wide' : ''}">${prob !== null ? '<span class="pr">' + prob + '%</span>' : ''}${c.name}<small>${c.sub}</small></button>`;
+ }).join('');
+}
+function renderScnInfo() {
+ const P = ANIM.plan; if (!P) return;
+ const cellN = `a${['₁', '₂'][P.i]}${['₁', '₂'][P.j]}`;
+ const pre = P.drawn ? `Розыгрыш по Нэшу: А — <b>${ROWN[P.i].toLowerCase()}</b>, Б — <b>${ROWN[P.j].toLowerCase()}</b>. ` : '';
+ $('#scnInfo').innerHTML = `${pre}Ячейка <b>${cellN} = ${P.prob} %</b> — шанс А выйти вперёд. Исход разыгран заранее с этой вероятностью; анимация показывает, как он случится.`;
+}
+
+/* =========================================================
+ ГЛАВНЫЙ ПЕРЕСЧЁТ
+ ========================================================= */
+function recompute(opts = {}) {
+ TYR = tyre(S.k);
+ PM = payoff(S.k, S.tau);
+ SOL = solve(PM.M);
+ const key = PM.M.flat().join(',');
+ const changed = key !== lastKey;
+ if (changed && lastKey) mcReset(true);
+ lastKey = key;
+ renderPresets(); renderKpis(); renderParams(); renderTyres(); renderMatrix(); renderNash(); renderMCControls(); renderMC(); renderScn();
+ $('#trackDesc').textContent = PRESETS[S.preset].desc;
+ if (opts.track) buildTrack(S.preset); else updateSurface();
+ if (opts.plan !== false) { const wasPlaying = ANIM.playing; newPlan(false); if (wasPlaying && opts.keepPlay) play(); }
+}
+function setK(v) { v = Math.round(clamp(v, 0.4, 2.5) * 10) / 10; if (Math.abs(v - S.k) < 1e-9) return; S.k = v; recompute(); }
+function setTau(v) { v = clamp(v, 0, 6); if (v === S.tau) return; S.tau = v; recompute(); }
+function setPreset(id) { const p = PRESETS[id]; S.preset = id; S.k = p.k; S.tau = p.tau; recompute({ track: true }); }
+function setPMan(v) { v = clamp(Math.round(v), 0, 100); S.mc.pMan = v; S.mc.mode = 'manual'; renderMCControls(); renderNashChart(); renderMC(); }
+
+/* =========================================================
+ СОБЫТИЯ
+ ========================================================= */
+$('#presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPreset(b.dataset.id); });
+bindHold($('#kMinus'), () => setK(S.k - 0.1));
+bindHold($('#kPlus'), () => setK(S.k + 0.1));
+bindHold($('#tMinus'), () => setTau(S.tau - 1));
+bindHold($('#tPlus'), () => setTau(S.tau + 1));
+bindHold($('#pMinus'), () => setPMan(S.mc.pMan - 1));
+bindHold($('#pPlus'), () => setPMan(S.mc.pMan + 1));
+$('#kSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setK(+b.dataset.v); });
+$('#tSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTau(+b.dataset.v); });
+$('#resetBase').addEventListener('click', () => { setPreset('base'); toast('Базовый пример: n× = 12, матрица [20, 70; 55, 30]'); });
+$$('[data-pchips]').forEach(box => box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPMan(+b.dataset.v); }));
+$('#mcMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.mc.mode = b.dataset.v; renderMCControls(); renderNashChart(); renderMC(); });
+$('#mcOpp').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.mc.opp = b.dataset.v; renderMCControls(); renderMC(); });
+$('#run100').addEventListener('click', () => mcRun(100));
+$('#run1000').addEventListener('click', () => mcRun(1000));
+$('#runReset').addEventListener('click', () => mcReset(false));
+$('#scnGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.scn = b.dataset.k; renderScn(); renderMatrix(); newPlan(true); });
+$('#mtx').addEventListener('click', e => {
+ const b = e.target.closest('button[data-i]'); if (!b) return;
+ S.scn = CELL2SCN[+b.dataset.i][+b.dataset.j]; renderScn(); renderMatrix(); newPlan(true);
+ $('#s-track').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('#playBtn').addEventListener('click', () => (ANIM.playing ? pause() : play()));
+$('#againBtn').addEventListener('click', () => newPlan(true));
+$('#speedSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ANIM.speed = +b.dataset.v; $$('#speedSeg button').forEach(x => x.classList.toggle('on', x === b)); });
+$$('#speedSeg button')[0].classList.add('on');
+
+// подсветка активного раздела в нижней навигации
+const navLinks = $$('.bnav a');
+if ('IntersectionObserver' in window) {
+ const io = new IntersectionObserver(ents => {
+ ents.forEach(en => { if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('on', a.dataset.sec === en.target.id)); });
+ }, { rootMargin: '-45% 0px -50% 0px' });
+ $$('main section').forEach(sec => io.observe(sec));
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && ANIM.playing) pause(); });
+
+/* старт: пресет «Базовый» */
+buildTrack('base');
+recompute({ track: false });
+navLinks[0].classList.add('on');
+})();
+</script>
+</body></html>
